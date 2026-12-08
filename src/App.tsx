@@ -74,6 +74,7 @@ export function App() {
     updateProduct,
     deleteProduct,
     addCustomStore,
+    saveRoom,
     resetDemoData,
     exportJSON,
   } = useCasaStore();
@@ -189,12 +190,17 @@ export function App() {
   ];
 
   const handleOpenNewTx = () => {
+    if (!state.rooms.length) {
+      setActiveTab('dashboard');
+      requestAnimationFrame(() => document.getElementById('room-name')?.focus());
+      return;
+    }
     setActiveTab('ledger');
     setOpenTxFromDashboard(true);
   };
 
   const handleReset = () => {
-    if (window.confirm('Restaurar a lista inicial com seus produtos importados?')) {
+    if (window.confirm('Limpar todos os cadastros e começar um caderno vazio?')) {
       resetDemoData();
     }
   };
@@ -610,6 +616,7 @@ export function App() {
               {activeTab === 'dashboard' && (
                 <DashboardView
                   state={state}
+                  onSaveRoom={saveRoom}
                   accentColor={accentColor}
                   onNavigate={setActiveTab}
                   onOpenNewTx={handleOpenNewTx}
@@ -630,6 +637,8 @@ export function App() {
               {activeTab === 'ledger' && (
                 <LedgerView
                   transactions={state.transactions}
+                  rooms={state.rooms}
+                  onManageRooms={() => { setActiveTab('dashboard'); requestAnimationFrame(() => document.getElementById('room-name')?.focus()); }}
                   paymentMethods={paymentMethods}
                   customStores={customStores}
                   onAddStore={addCustomStore}
@@ -644,6 +653,8 @@ export function App() {
               {activeTab === 'installments' && (
                 <InstallmentsView
                   installments={state.installments}
+                  rooms={state.rooms}
+                  onManageRooms={() => { setActiveTab('dashboard'); requestAnimationFrame(() => document.getElementById('room-name')?.focus()); }}
                   paymentMethods={paymentMethods}
                   customStores={customStores}
                   onAddStore={addCustomStore}
@@ -657,6 +668,8 @@ export function App() {
               {activeTab === 'wishlist' && (
                 <WishlistView
                   wishlist={state.wishlist}
+                  rooms={state.rooms}
+                  onManageRooms={() => { setActiveTab('dashboard'); requestAnimationFrame(() => document.getElementById('room-name')?.focus()); }}
                   paymentMethods={paymentMethods}
                   customStores={customStores}
                   onAddStore={addCustomStore}
@@ -670,6 +683,8 @@ export function App() {
               {activeTab === 'products' && (
                 <ProductsView
                   products={state.products}
+                  rooms={state.rooms}
+                  onManageRooms={() => { setActiveTab('dashboard'); requestAnimationFrame(() => document.getElementById('room-name')?.focus()); }}
                   paymentMethods={paymentMethods}
                   customStores={customStores}
                   onAddStore={addCustomStore}
@@ -682,35 +697,28 @@ export function App() {
           </AnimatePresence>
         </main>
 
-        {/* Footer Frosted Liquid-Glass Strip — always anchored at the bottom */}
+        {/* Footer follows the selected accent color. */}
         <footer
-          className="relative z-[5] mt-auto hidden border-t py-3.5 backdrop-blur-xl lg:block"
-          style={{
-            borderColor: 'var(--border-soft)',
-            backgroundColor: darkMode
-              ? 'rgba(9, 13, 22, 0.55)'
-              : 'rgba(255, 255, 255, 0.55)',
-          }}
+          className="relative z-[5] mt-auto pt-10 pb-28 text-white lg:pb-8"
+          style={{ backgroundColor: accentColor }}
         >
-          <div
-            className="mx-auto flex w-full max-w-[1440px] items-center justify-between px-4 sm:px-7 lg:px-10 xl:px-12 font-mono text-[11px]"
-            style={{ color: 'var(--ink-muted)' }}
-          >
-            <span className="flex items-center gap-2">
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{
-                  backgroundColor:
-                    syncStatus === 'saving' ? 'var(--accent-amber)' : 'var(--accent-green)',
-                }}
-              />
-              {syncStatus === 'saving'
-                ? 'SALVANDO AUTOMATICAMENTE EM SEGUNDO PLANO...'
-                : syncStatus === 'saved_db'
-                ? `BANCO DE DADOS LOCAL ATIVO (data/casa-db.json) · ÚLTIMO SAVE ${lastSavedAt || 'AGORA'}`
-                : 'PERSISTÊNCIA LOCAL ATIVA (INDEXEDDB + LOCALSTORAGE)'}
-            </span>
-            <span>CASA.OS // LIQUID GLASS · REACT + THREE.JS + TAILWIND CSS</span>
+          <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-7 lg:px-10 xl:px-12">
+            <div className="flex flex-col justify-between gap-7 sm:flex-row sm:items-start">
+              <div>
+                <div className="font-display text-3xl font-extrabold tracking-tight">CASA.OS</div>
+                <p className="mt-2 max-w-sm text-sm leading-relaxed text-white/85">Sua casa, seus planos. Um lugar para organizar cada conquista.</p>
+              </div>
+              <nav aria-label="Navegação do rodapé" className="flex flex-wrap gap-x-5 gap-y-3 text-xs font-semibold">
+                {navItems.map(item => <button key={item.id} type="button" onClick={() => { setActiveTab(item.id); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="cursor-pointer text-white/90 underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">{item.label}</button>)}
+              </nav>
+            </div>
+            <div className="mt-8 flex flex-col justify-between gap-3 border-t border-white/25 pt-5 font-mono text-[10px] text-white/85 sm:flex-row sm:items-center">
+              <span>© {new Date().getFullYear()} CASA.OS · Feito para o seu lar.</span>
+              <span role="status" className="flex items-center gap-2">
+                <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full bg-white ${syncStatus === 'saving' ? 'animate-pulse' : ''}`} />
+                {syncStatus === 'saving' ? 'Salvando alterações…' : syncStatus === 'saved_db' ? `Dados salvos neste computador${lastSavedAt ? ` · ${lastSavedAt}` : ''}` : 'Dados salvos neste navegador'}
+              </span>
+            </div>
           </div>
         </footer>
 

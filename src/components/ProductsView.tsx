@@ -1,3 +1,4 @@
+import { CurrencyInput } from './CurrencyInput';
 import React, { useMemo, useState } from 'react';
 import {
   Box,
@@ -14,7 +15,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { Category, CustomStore, HomeProduct, PaymentMethod, ProductStatus, Room } from '../types';
-import { CATEGORIES, ROOMS } from '../data/seed';
+import { CATEGORIES } from '../data/seed';
 import { AnimatedListItem, BlurText, CountUp, SpotlightCard } from './reactbits';
 import {
   formatBRL,
@@ -29,6 +30,8 @@ import { StoreSelect } from './StoreSelect';
 
 interface ProductsViewProps {
   products: HomeProduct[];
+  rooms: string[];
+  onManageRooms: () => void;
   paymentMethods: string[];
   customStores: CustomStore[];
   onAddStore: (store: Omit<CustomStore, 'id'>) => CustomStore;
@@ -48,7 +51,7 @@ const emptyProduct = (defaultMethod = 'PIX'): Omit<HomeProduct, 'id'> => ({
   productUrl: '',
   invoiceUrl: '',
   category: 'Eletrodomésticos',
-  room: 'Cozinha',
+  room: '',
   pricePaid: 0,
   purchaseDate: new Date().toISOString().slice(0, 10),
   warrantyMonths: 12,
@@ -72,6 +75,8 @@ const STATUS_BADGE: Record<ProductStatus, { label: string; color: string }> = {
 
 export const ProductsView: React.FC<ProductsViewProps> = ({
   products,
+  rooms,
+  onManageRooms,
   paymentMethods,
   customStores,
   onAddStore,
@@ -321,7 +326,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               className="retro-input w-full rounded-xl px-3 py-2 text-xs"
             >
               <option value="all">Todos Cômodos</option>
-              {ROOMS.map((r) => (
+              {rooms.map((r) => (
                 <option key={r} value={r}>{r}</option>
               ))}
             </select>
@@ -670,6 +675,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         maxWidthClass="max-w-5xl"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          {!rooms.length && <div className="bg-[var(--bg-surface-alt)] rounded-xl border border-dashed p-4 text-sm"><p>Crie um c?modo antes de cadastrar este registro.</p><button type="button" className="retro-btn mt-3 rounded-lg px-3 py-2 font-bold" onClick={onManageRooms}>Cadastrar c?modo na dashboard</button></div>}
           <Model3DPicker
             value={form.model3d || 'decoracao'}
             colors={form.model3dColors}
@@ -779,8 +785,10 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 value={form.room}
                 onChange={(e) => setForm((f) => ({ ...f, room: e.target.value as Room }))}
                 className="retro-input w-full rounded-xl px-3 py-2 text-xs"
+                required
               >
-                {ROOMS.map((r) => (
+<option value="" disabled>Selecione um cômodo</option>
+                {rooms.map((r) => (
                   <option key={r} value={r}>{r}</option>
                 ))}
               </select>
@@ -824,13 +832,11 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               <label className="mb-1 block font-mono text-[11px] font-semibold uppercase">
                 Valor Pago (R$)
               </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={form.pricePaid || ''}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, pricePaid: parseFloat(e.target.value) || 0 }))
+              <CurrencyInput
+                min={0}
+                value={form.pricePaid}
+                onValueChange={(value) =>
+                  setForm((f) => ({ ...f, pricePaid: value ?? 0 }))
                 }
                 className="retro-input w-full rounded-xl px-3 py-2 font-mono text-sm"
               />

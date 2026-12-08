@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 
 interface SpotlightCardProps extends React.PropsWithChildren {
   className?: string;
@@ -19,6 +20,7 @@ export const SpotlightCard: React.FC<SpotlightCardProps> = ({
   const divRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [opacity, setOpacity] = useState(0);
+  const reducedMotion = useReducedMotion();
 
   const handleMouseMove: React.MouseEventHandler<HTMLDivElement> = (e) => {
     if (!divRef.current) return;
@@ -27,7 +29,11 @@ export const SpotlightCard: React.FC<SpotlightCardProps> = ({
   };
 
   return (
-    <div
+    <motion.div
+      initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.08 }}
+      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
       ref={divRef}
       onClick={onClick}
       onMouseMove={handleMouseMove}
@@ -54,6 +60,6 @@ export const SpotlightCard: React.FC<SpotlightCardProps> = ({
         }}
       />
       <div className="relative z-10 h-full">{children}</div>
-    </div>
+    </motion.div>
   );
 };

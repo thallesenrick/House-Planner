@@ -1,3 +1,4 @@
+import { useReducedMotion } from 'framer-motion';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, BarChart3, PieChart as PieChartIcon } from 'lucide-react';
 import {
@@ -16,7 +17,6 @@ import {
   YAxis,
 } from 'recharts';
 import { CasaState } from '../types';
-import { ROOMS } from '../data/seed';
 import { SpotlightCard } from './reactbits';
 import { buildInstallmentForecast, formatBRL } from '../utils/format';
 
@@ -24,6 +24,20 @@ export interface DashboardChartCardProps {
   state: CasaState;
   accentColor: string;
   activeMonth: string;
+}
+
+function useChartReveal() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!ref.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setVisible(true); observer.disconnect(); }
+    }, { threshold: 0.15 });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, visible };
 }
 
 const RETRO_TOOLTIP_STYLE: React.CSSProperties = {
@@ -80,131 +94,6 @@ interface OrganicWaveSeries {
   fillTopOpacity?: number;
 }
 
-interface ParsedCubicSegment {
-  x0: number;
-  y0: number;
-  cx1: number;
-  cy1: number;
-  cx2: number;
-  cy2: number;
-  x1: number;
-  y1: number;
-}
-
-interface CapturedSeriesPath {
-  lineEl: SVGPathElement;
-  areaEl: SVGPathElement | null;
-  segments: ParsedCubicSegment[];
-  tailSuffix: string;
-  baseLineY: number;
-  seriesIdx: number;
-}
-
-/**
- * Parses a Recharts monotone SVG path `d` ("M x,y C cx1,cy1,cx2,cy2,x1,y1 ...")
- * into exact fixed endpoints + original control handles.
- */
-function parseCubicPath(d: string): {
-  segments: ParsedCubicSegment[];
-  tailSuffix: string;
-  baseLineY: number;
-} | null {
-  const tokens = d.match(/[A-Za-z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g);
-  if (!tokens || tokens.length < 3) return null;
-
-  let i = 0;
-  let curX = 0;
-  let curY = 0;
-  const segments: ParsedCubicSegment[] = [];
-  let tailStartCmdIndex = -1;
-
-  while (i < tokens.length) {
-    const cmd = tokens[i];
-    if (cmd === 'M') {
-      curX = parseFloat(tokens[i + 1]);
-      curY = parseFloat(tokens[i + 2]);
-      i += 3;
-    } else if (cmd === 'C') {
-      i += 1;
-      while (i + 5 < tokens.length && !/^[A-Za-z]$/.test(tokens[i])) {
-        const cx1 = parseFloat(tokens[i]);
-        const cy1 = parseFloat(tokens[i + 1]);
-        const cx2 = parseFloat(tokens[i + 2]);
-        const cy2 = parseFloat(tokens[i + 3]);
-        const x1 = parseFloat(tokens[i + 4]);
-        const y1 = parseFloat(tokens[i + 5]);
-        segments.push({ x0: curX, y0: curY, cx1, cy1, cx2, cy2, x1, y1 });
-        curX = x1;
-        curY = y1;
-        i += 6;
-      }
-    } else if (cmd === 'L') {
-      tailStartCmdIndex = i;
-      break;
-    } else {
-      i += 1;
-    }
-  }
-
-  if (segments.length === 0) return null;
-
-  let tailSuffix = '';
-  let baseLineY = 200;
-  if (tailStartCmdIndex !== -1) {
-    // Capture closing "L xLast,baseY L xFirst,baseY Z" from area path
-    const tailTokens = tokens.slice(tailStartCmdIndex);
-    tailSuffix = ' ' + tailTokens.join(' ');
-    const nums = tailTokens.filter((tk) => !/^[A-Za-z]$/.test(tk)).map(parseFloat);
-    if (nums.length >= 2 && Number.isFinite(nums[1])) {
-      baseLineY = nums[1];
-    }
-  } else {
-    baseLineY = Math.max(...segments.map((s) => Math.max(s.y0, s.y1)));
-  }
-
-  return { segments, tailSuffix, baseLineY };
-}
-
-function buildWavedCubicD(
-  segments: ParsedCubicSegment[],
-  baseLineY: number,
-  t: number,
-  seriesIdx: number
-): string {
-  if (segments.length === 0) return '';
-  let d = `M${segments[0].x0.toFixed(1)},${segments[0].y0.toFixed(1)}`;
-  const clampY = (y: number) => Math.max(6, Math.min(baseLineY, y));
-
-  for (let i = 0; i < segments.length; i++) {
-    const seg = segments[i];
-    const w1 =
-      Math.sin(t + i * 1.15 + seriesIdx * 1.7) * 0.72 +
-      Math.cos(t * 0.62 + i * 0.85) * 0.28;
-    const w2 =
-      Math.sin(t + i * 1.15 + 1.0 + seriesIdx * 1.7) * 0.72 +
-      Math.cos(t * 0.62 + i * 1.2) * 0.28;
-
-    const onFloor =
-      Math.abs(seg.y0 - baseLineY) < 1.5 && Math.abs(seg.y1 - baseLineY) < 1.5;
-
-    let cy1: number;
-    let cy2: number;
-    if (onFloor) {
-      cy1 = clampY(baseLineY - Math.abs(w1) * 3.0);
-      cy2 = clampY(baseLineY - Math.abs(w2) * 3.0);
-    } else {
-      const sway = 4.6;
-      cy1 = clampY(seg.cy1 + w1 * sway);
-      cy2 = clampY(seg.cy2 - w2 * sway);
-    }
-
-    // Endpoints (x1, y1) NEVER move — dots stay 100% locked in place!
-    d += `C${seg.cx1.toFixed(1)},${cy1.toFixed(1)},${seg.cx2.toFixed(1)},${cy2.toFixed(1)},${seg.x1.toFixed(1)},${seg.y1.toFixed(1)}`;
-  }
-
-  return d;
-}
-
 const OrganicAreaChart: React.FC<{
   data: Record<string, string | number>[];
   xKey: string;
@@ -221,93 +110,22 @@ const OrganicAreaChart: React.FC<{
     return map;
   }, [series]);
 
-  // Directly animate ONLY the cubic Bézier control handles of Recharts' real SVG paths
-  // -> Native lines & 15% faded area ALWAYS render, dots NEVER move, 0 React re-renders!
+  const reducedMotion = useReducedMotion();
+  const [visible, setVisible] = useState(false);
   useEffect(() => {
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
-
-    let captured: CapturedSeriesPath[] = [];
-    let rafId = 0;
-    let lastTick = 0;
-    const start = performance.now();
-
-    const capturePaths = () => {
-      const lineEls = Array.from(
-        wrapper.querySelectorAll<SVGPathElement>('path.recharts-area-curve')
-      );
-      const areaEls = Array.from(
-        wrapper.querySelectorAll<SVGPathElement>('path.recharts-area-area')
-      );
-
-      captured = [];
-      lineEls.forEach((lineEl, idx) => {
-        const lineD = lineEl.getAttribute('d') || '';
-        const areaEl = areaEls[idx] || null;
-        const areaD = areaEl?.getAttribute('d') || '';
-
-        const parsedArea = areaD ? parseCubicPath(areaD) : null;
-        const parsedLine = parseCubicPath(lineD);
-        if (!parsedLine) return;
-
-        captured.push({
-          lineEl,
-          areaEl,
-          segments: parsedLine.segments,
-          tailSuffix: parsedArea?.tailSuffix || '',
-          baseLineY: parsedArea?.baseLineY ?? parsedLine.baseLineY,
-          seriesIdx: idx,
-        });
-      });
-    };
-
-    const initTimer = window.setTimeout(capturePaths, 120);
-    const resizeObs = new ResizeObserver(() => {
-      window.setTimeout(capturePaths, 120);
-    });
-    resizeObs.observe(wrapper);
-
-    const step = (now: number) => {
-      rafId = requestAnimationFrame(step);
-      if (document.hidden) return;
-      if (now - lastTick < 33) return;
-      lastTick = now;
-
-      if (captured.length === 0) {
-        capturePaths();
-        return;
-      }
-
-      const t = ((now - start) / 1000) * 1.85;
-      captured.forEach((item) => {
-        if (!item.lineEl.isConnected) return;
-        const wavedLineD = buildWavedCubicD(
-          item.segments,
-          item.baseLineY,
-          t,
-          item.seriesIdx
-        );
-        if (!wavedLineD) return;
-        item.lineEl.setAttribute('d', wavedLineD);
-        if (item.areaEl && item.areaEl.isConnected && item.tailSuffix) {
-          item.areaEl.setAttribute('d', `${wavedLineD}${item.tailSuffix}`);
-        }
-      });
-    };
-
-    rafId = requestAnimationFrame(step);
-
-    return () => {
-      window.clearTimeout(initTimer);
-      resizeObs.disconnect();
-      cancelAnimationFrame(rafId);
-    };
-  }, [data, series]);
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setVisible(true); observer.disconnect(); }
+    }, { threshold: 0.15 });
+    observer.observe(wrapper);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <div ref={wrapperRef} className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 12, right: 14, left: 0, bottom: 2 }}>
+        <AreaChart key={visible ? "revealed" : "waiting"} data={data} margin={{ top: 12, right: 14, left: 0, bottom: 2 }}>
           <defs>
             {series.map((s) => (
               <linearGradient key={s.gradId} id={s.gradId} x1="0" y1="0" x2="0" y2="1">
@@ -356,14 +174,16 @@ const OrganicAreaChart: React.FC<{
               fill={`url(#${s.gradId})`}
               fillOpacity={1}
               dot={
-                s.pulsingDot ? (
+                s.pulsingDot && !reducedMotion ? (
                   <PulsingDot stroke={s.color} />
                 ) : (
                   { r: 4, fill: s.color, stroke: '#ffffff', strokeWidth: 1.5 }
                 )
               }
               activeDot={{ r: 6.5, fill: s.color, stroke: '#ffffff', strokeWidth: 2 }}
-              isAnimationActive={false}
+              isAnimationActive={visible && !reducedMotion}
+              animationDuration={1100}
+              animationEasing="ease-out"
             />
           ))}
         </AreaChart>
@@ -380,6 +200,8 @@ export const CategoryDonutCard: React.FC<DashboardChartCardProps> = React.memo(
     const [hoveredSlice, setHoveredSlice] = useState<number | null>(null);
     const [autoSlice, setAutoSlice] = useState<number>(0);
 
+    const reducedMotion = useReducedMotion();
+    const reveal = useChartReveal();
     const activeWishlist = useMemo(
       () => state.wishlist.filter((w) => w.status !== 'comprado'),
       [state.wishlist]
@@ -434,8 +256,8 @@ export const CategoryDonutCard: React.FC<DashboardChartCardProps> = React.memo(
     const activeSlice = pieData.items[highlightedIdx] || null;
 
     return (
-      <SpotlightCard interactive={false} className="h-full p-5">
-        <div className="flex h-full flex-col justify-between">
+      <SpotlightCard interactive={false} className="dashboard-chart h-full p-4">
+        <div ref={reveal.ref} className="flex h-full flex-col justify-between">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span
@@ -452,39 +274,26 @@ export const CategoryDonutCard: React.FC<DashboardChartCardProps> = React.memo(
                 {hasRealSpending ? 'Gastos por Categoria' : 'Gastos por Categoria'}
               </h3>
             </div>
-            <span
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase"
-              style={{
-                borderColor: 'var(--accent-border-30)',
-                backgroundColor: 'var(--accent-tint-15)',
-                color: 'var(--accent-primary)',
-              }}
-            >
-              <span
-                className="h-1.5 w-1.5 rounded-full animate-ping"
-                style={{ backgroundColor: 'var(--accent-primary)' }}
-              />
-              AO VIVO
-            </span>
           </div>
 
           <div className="grid flex-1 grid-cols-1 items-center gap-3 sm:grid-cols-12">
-            <div className="relative h-48 w-full sm:col-span-5 sm:h-52">
+            <div className="relative h-40 w-full sm:col-span-5 sm:h-44">
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
+                <PieChart key={reveal.visible ? "visible" : "waiting"}>
                   <Pie
                     data={pieData.items}
                     dataKey="value"
                     nameKey="name"
                     cx="50%"
                     cy="50%"
-                    innerRadius={52}
-                    outerRadius={78}
+                    innerRadius={45}
+                    outerRadius={67}
                     paddingAngle={3}
                     stroke="rgba(255,255,255,0.65)"
                     strokeWidth={1.5}
-                    isAnimationActive
-                    animationDuration={850}
+                    isAnimationActive={!reducedMotion && reveal.visible}
+                    animationDuration={1100}
+                    animationEasing="ease-out"
                     onMouseEnter={(_, idx) => setHoveredSlice(idx)}
                     onMouseLeave={() => setHoveredSlice(null)}
                   >
@@ -525,7 +334,7 @@ export const CategoryDonutCard: React.FC<DashboardChartCardProps> = React.memo(
               </div>
             </div>
 
-            <div className="max-h-52 space-y-1.5 overflow-y-auto pr-1 sm:col-span-7">
+            <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1 sm:col-span-7">
               {pieData.items.map((item, idx) => {
                 const pct = pieData.total > 0 ? (item.value / pieData.total) * 100 : 0;
                 const isHot = highlightedIdx === idx;
@@ -579,6 +388,8 @@ export const OrganicLineCard: React.FC<DashboardChartCardProps> = React.memo(
   ({ state, accentColor }) => {
     const [lineMode, setLineMode] = useState<'pix_vs_total' | 'forecast'>('pix_vs_total');
 
+    const reducedMotion = useReducedMotion();
+    const reveal = useChartReveal();
     const activeWishlist = useMemo(
       () => state.wishlist.filter((w) => w.status !== 'comprado'),
       [state.wishlist]
@@ -586,7 +397,7 @@ export const OrganicLineCard: React.FC<DashboardChartCardProps> = React.memo(
 
     const roomLineData = useMemo(() => {
       const map: Record<string, { room: string; pix: number; total: number }> = {};
-      ROOMS.forEach((r) => {
+      state.rooms.forEach((r) => {
         map[r] = { room: r, pix: 0, total: 0 };
       });
       activeWishlist.forEach((w) => {
@@ -594,12 +405,12 @@ export const OrganicLineCard: React.FC<DashboardChartCardProps> = React.memo(
         map[w.room].pix += pix;
         map[w.room].total += w.estimatedPrice;
       });
-      return ROOMS.map((r) => ({
+      return state.rooms.map((r) => ({
         room: r,
         pix: Number(map[r].pix.toFixed(2)),
         total: Number(map[r].total.toFixed(2)),
       })).sort((a, b) => b.total - a.total);
-    }, [activeWishlist]);
+    }, [activeWishlist, state.rooms]);
 
     const forecastData = useMemo(
       () => buildInstallmentForecast(state.installments, 6),
@@ -643,8 +454,8 @@ export const OrganicLineCard: React.FC<DashboardChartCardProps> = React.memo(
     );
 
     return (
-      <SpotlightCard interactive={false} className="h-full p-5">
-        <div className="flex h-full flex-col justify-between">
+      <SpotlightCard interactive={false} className="dashboard-chart h-full p-4">
+        <div ref={reveal.ref} className="flex h-full flex-col justify-between">
           <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-start gap-2.5">
               <span
@@ -705,7 +516,7 @@ export const OrganicLineCard: React.FC<DashboardChartCardProps> = React.memo(
             </div>
           </div>
 
-          <div className="h-60 w-full">
+          <div className="h-44 w-full sm:h-48">
             {lineMode === 'pix_vs_total' ? (
               <OrganicAreaChart
                 data={roomLineData}
@@ -735,6 +546,8 @@ export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
     const [barMode, setBarMode] = useState<'store' | 'priority'>('store');
     const [barPulseIndex, setBarPulseIndex] = useState<number>(0);
 
+    const reducedMotion = useReducedMotion();
+    const reveal = useChartReveal();
     const activeWishlist = useMemo(
       () => state.wishlist.filter((w) => w.status !== 'comprado'),
       [state.wishlist]
@@ -757,7 +570,7 @@ export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
         }))
         .sort((a, b) => b.total - a.total)
         .slice(0, 7);
-    }, [activeWishlist]);
+    }, [activeWishlist, state.rooms]);
 
     const priorityBarData = useMemo(() => {
       const defs = [
@@ -777,7 +590,7 @@ export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
           color: d.color,
         };
       });
-    }, [activeWishlist]);
+    }, [activeWishlist, state.rooms]);
 
     const activeBarList = barMode === 'store' ? storeBarData : priorityBarData;
 
@@ -790,8 +603,8 @@ export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
     }, [activeBarList.length]);
 
     return (
-      <SpotlightCard interactive={false} className="h-full p-5">
-        <div className="flex h-full flex-col justify-between">
+      <SpotlightCard interactive={false} className="dashboard-chart h-full p-4">
+        <div ref={reveal.ref} className="flex h-full flex-col justify-between">
           <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-start gap-2.5">
               <span
@@ -848,9 +661,9 @@ export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
             </div>
           </div>
 
-          <div className="h-60 w-full">
+          <div className="h-44 w-full sm:h-48">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={activeBarList} margin={{ top: 10, right: 12, left: 0, bottom: 2 }}>
+              <BarChart key={reveal.visible ? "visible" : "waiting"} data={activeBarList} margin={{ top: 10, right: 12, left: 0, bottom: 2 }}>
                 <defs>
                   <linearGradient id="storeBarAccent" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor={accentColor} stopOpacity={1} />
@@ -892,8 +705,9 @@ export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
                   maxBarSize={44}
                   stroke="rgba(255,255,255,0.35)"
                   strokeWidth={1}
-                  isAnimationActive
-                  animationDuration={850}
+                  isAnimationActive={!reducedMotion && reveal.visible}
+                  animationDuration={1100}
+                    animationEasing="ease-out"
                 >
                   {activeBarList.map((entry, idx) => (
                     <Cell

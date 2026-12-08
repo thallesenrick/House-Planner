@@ -6,8 +6,8 @@ dist/
 *.tsbuildinfo
 
 # Local database (personal financial data)
-data/
-data/casa-db.json
+/data/
+/tmp/
 
 # Environment & Editor
 .env

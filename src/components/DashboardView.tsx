@@ -1,5 +1,7 @@
+import { CurrencyInput } from './CurrencyInput';
+import { RoomManager, EmptyChart } from './RoomManager';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useAnimate } from 'framer-motion';
+import { AnimatePresence, motion, useAnimate, useReducedMotion } from 'framer-motion';
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -32,7 +34,7 @@ import {
   Transaction,
   WishlistItem,
 } from '../types';
-import { CARD_COLORS, CATEGORIES, ROOMS } from '../data/seed';
+import { CARD_COLORS, CATEGORIES } from '../data/seed';
 import {
   AnimatedListItem,
   BlurText,
@@ -65,6 +67,7 @@ import { CreditCardSummary, CreditCardVisual } from './CreditCardVisual';
 
 interface DashboardViewProps {
   state: CasaState;
+  onSaveRoom: (name: string, previous?: string) => void;
   accentColor: string;
   onNavigate: (tab: NavTab) => void;
   onOpenNewTx: () => void;
@@ -96,7 +99,7 @@ const emptyInvoicePurchaseForm = () => ({
   amount: 0,
   installments: 1,
   date: new Date().toISOString().slice(0, 10),
-  room: 'Geral' as Room,
+  room: '' as Room,
   category: 'Mercado & Dispensa' as Category,
   store: '',
   brand: '',
@@ -105,6 +108,7 @@ const emptyInvoicePurchaseForm = () => ({
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   state,
+  onSaveRoom,
   accentColor,
   onNavigate,
   onOpenNewTx,
@@ -120,13 +124,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   customStores,
   onAddStore,
 }) => {
+  const reducedMotion = useReducedMotion();
   const [budgetModalOpen, setBudgetModalOpen] = useState(false);
   const [houseName, setHouseName] = useState(state.settings.houseName);
   const [monthlyHomeBudget, setMonthlyHomeBudget] = useState(
-    String(state.settings.monthlyHomeBudget)
+    state.settings.monthlyHomeBudget
   );
   const [emergencyReserve, setEmergencyReserve] = useState(
-    String(state.settings.emergencyReserve)
+    state.settings.emergencyReserve
   );
 
   const [cardModalOpen, setCardModalOpen] = useState(false);
@@ -400,9 +405,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       .sort((a, b) => b.value - a.value)
       .slice(0, 6);
 
-    // Room breakdown — ALWAYS include ALL rooms (even rooms with R$ 0,00)
+    // Group records using the rooms created by the user.
     const roomMap: Record<string, { value: number; count: number }> = {};
-    ROOMS.forEach((r) => {
+    state.rooms.forEach((r) => {
       roomMap[r] = { value: 0, count: 0 };
     });
 
@@ -410,21 +415,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       monthTxs
         .filter((t) => t.type === 'expense')
         .forEach((t) => {
-          roomMap[t.room].value += t.amount;
+          (roomMap[t.room] ??= { value: 0, count: 0 }).value += t.amount;
           roomMap[t.room].count += 1;
         });
       activePlans.forEach((p) => {
-        roomMap[p.room].value += p.totalAmount / p.totalInstallments;
+        (roomMap[p.room] ??= { value: 0, count: 0 }).value += p.totalAmount / p.totalInstallments;
         roomMap[p.room].count += 1;
       });
     } else {
       activeWish.forEach((w) => {
-        roomMap[w.room].value += w.estimatedPrice;
+        (roomMap[w.room] ??= { value: 0, count: 0 }).value += w.estimatedPrice;
         roomMap[w.room].count += 1;
       });
     }
 
-    const roomData = ROOMS.map((room) => ({
+    const roomData = state.rooms.map((room) => ({
       room,
       value: Number(roomMap[room].value.toFixed(2)),
       count: roomMap[room].count,
@@ -513,8 +518,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     e.preventDefault();
     onUpdateSettings({
       houseName: houseName.trim() || state.settings.houseName,
-      monthlyHomeBudget: parseFloat(monthlyHomeBudget) || 0,
-      emergencyReserve: parseFloat(emergencyReserve) || 0,
+      monthlyHomeBudget: monthlyHomeBudget,
+      emergencyReserve: emergencyReserve,
     });
     setBudgetModalOpen(false);
   };
@@ -619,10 +624,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="dashboard-motion space-y-6">
       {/* HERO BANNER — Left Title & Pill CTAs + Right Live 3D Cozy Living Room */}
-      <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7">
+      <div className="hero-stage grid grid-cols-1 items-center gap-5 lg:grid-cols-12">
+        <div className="relative z-10 lg:col-span-5">
           <div
             className="mb-3 inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider"
             style={{
@@ -659,8 +664,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               type="button"
               onClick={() => {
                 setHouseName(state.settings.houseName);
-                setMonthlyHomeBudget(String(state.settings.monthlyHomeBudget));
-                setEmergencyReserve(String(state.settings.emergencyReserve));
+                setMonthlyHomeBudget(state.settings.monthlyHomeBudget);
+                setEmergencyReserve(state.settings.emergencyReserve);
                 setBudgetModalOpen(true);
               }}
               className="retro-btn inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-bold"
@@ -676,9 +681,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Live 3D Cozy Living Room Vignette reacting to Accent Color */}
-        <div className="hidden lg:col-span-5 lg:block">
-          <HeroRoom3D accentColor={accentColor} className="h-52 w-full xl:h-56" />
-        </div>
+        <motion.div initial={reducedMotion ? false : { opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }} className="hero-showcase relative isolate min-w-0 lg:col-span-7">
+          <div aria-hidden="true" className="hero-orbit hero-orbit-one" />
+          <div aria-hidden="true" className="hero-orbit hero-orbit-two" />
+          <HeroRoom3D accentColor={accentColor} className="h-[320px] w-full sm:h-[400px] xl:h-[460px]" />
+          <button type="button" onClick={() => onNavigate('wishlist')} className="hero-float hero-float-one retro-card flex items-center gap-3 rounded-2xl p-3 text-left sm:p-4">
+            <span className="hero-float-icon"><Heart className="h-5 w-5" /></span>
+            <span><span className="block font-mono text-[9px] uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>Sua próxima conquista</span><span className="mt-1 block text-xs font-bold sm:text-sm">{state.wishlist.filter(item => item.status !== 'comprado').length} desejos para o seu lar</span></span>
+          </button>
+          <button type="button" onClick={() => document.getElementById('room-name')?.focus()} className="hero-float hero-float-two retro-card flex items-center gap-2.5 rounded-2xl p-3 text-left sm:p-4">
+            <span className="hero-float-icon"><Box className="h-5 w-5" /></span>
+            <span><span className="block text-xs font-bold sm:text-sm">{state.rooms.length} {state.rooms.length === 1 ? 'ambiente' : 'ambientes'}</span><span className="mt-1 block font-mono text-[9px]" style={{ color: 'var(--ink-muted)' }}>Uma casa com a sua cara</span></span>
+          </button>
+          <span aria-hidden="true" className="hero-spark hero-spark-one">✦</span>
+          <span aria-hidden="true" className="hero-spark hero-spark-two">✧</span>
+          <div className="hero-scene-caption pointer-events-none absolute inset-x-0 bottom-3 text-center font-mono text-[9px] uppercase tracking-[.2em]" style={{ color: 'var(--ink-muted)' }}>Seu espaço, novas possibilidades</div>
+        </motion.div>
       </div>
 
       {/* 4 KPI Cards Row */}
@@ -687,8 +705,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="cursor-pointer p-4 sm:p-5"
           onClick={() => {
             setHouseName(state.settings.houseName);
-            setMonthlyHomeBudget(String(state.settings.monthlyHomeBudget));
-            setEmergencyReserve(String(state.settings.emergencyReserve));
+            setMonthlyHomeBudget(state.settings.monthlyHomeBudget);
+            setEmergencyReserve(state.settings.emergencyReserve);
             setBudgetModalOpen(true);
           }}
         >
@@ -1378,25 +1396,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </SpotlightCard>
 
-        <CategoryDonutCard
+        {(state.transactions.some(t => t.type === 'expense' && t.date.startsWith(activeMonth)) || state.installments.some(p => p.paidInstallments < p.totalInstallments) || state.wishlist.some(w => w.status !== 'comprado')) ? (<CategoryDonutCard
           state={state}
           accentColor={accentColor}
           activeMonth={activeMonth}
-        />
+        />) : <EmptyChart title="Distribuição do orçamento" description="Adicione seu primeiro lançamento para descobrir como o orçamento se distribui." action="Cadastrar lançamento" onClick={onOpenNewTx} />}
       </div>
 
       {/* ROW 4: Linhas: PIX vs. Valor Total (Left) + Barras: Total por Loja (Right) */}
       <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
-        <OrganicLineCard
+        {(state.wishlist.some(w => w.status !== 'comprado') || state.installments.some(p => p.paidInstallments < p.totalInstallments)) ? (<OrganicLineCard
           state={state}
           accentColor={accentColor}
           activeMonth={activeMonth}
-        />
-        <StoreBarCard
+        />) : <EmptyChart title="Planos que ganham forma" description="Seus desejos e parcelamentos vão desenhar este gráfico. Comece cadastrando um item." action="Ir para a wishlist" onClick={() => onNavigate('wishlist')} />}
+        {(state.wishlist.some(w => w.status !== 'comprado')) ? (<StoreBarCard
           state={state}
           accentColor={accentColor}
           activeMonth={activeMonth}
-        />
+        />) : <EmptyChart title="Cada compra tem seu lugar" description="Cadastre um desejo com sua loja e valor para comparar seus planos de compra." action="Ir para a wishlist" onClick={() => onNavigate('wishlist')} />}
       </div>
 
       {/* ROW 5: Histórico Recente de Registros (Left) + Wishlist por Cômodo (Right) */}
@@ -1577,7 +1595,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </SpotlightCard>
 
-        {/* Wishlist por Cômodo (All 8 Rooms including 0 items) */}
+        {/* Wishlist grouped by the user's rooms. */}
         <SpotlightCard interactive={false} className="h-full p-5">
           <div className="flex h-full flex-col justify-between">
             <div>
@@ -1604,6 +1622,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
               </div>
 
+              {!metrics.roomData.some(room => room.count > 0) && <div className="bg-[var(--bg-surface-alt)] rounded-xl border border-dashed p-6 text-center">
+                <p className="mb-4 text-sm">Seus planos por cômodo aparecem aqui quando você cadastrar o primeiro item.</p>
+                <button type="button" onClick={() => state.rooms.length ? onNavigate('wishlist') : document.getElementById('room-name')?.focus()} className="retro-btn rounded-xl px-4 py-2 text-sm font-bold" style={{ background: 'var(--accent-primary)', color: 'white' }}>{state.rooms.length ? 'Cadastrar desejo' : 'Criar primeiro cômodo'}</button>
+              </div>}
               <div className="space-y-2.5">
                 {metrics.roomData.map((item, idx) => {
                   const pct =
@@ -1661,6 +1683,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 })}
               </div>
             </div>
+            <RoomManager rooms={state.rooms} onSave={onSaveRoom} />
           </div>
         </SpotlightCard>
       </div>
@@ -1751,12 +1774,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <label className="mb-1 block font-mono text-xs font-semibold uppercase">
               Orçamento Mensal da Casa (R$)
             </label>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
+            <CurrencyInput
+              min={0}
               value={monthlyHomeBudget}
-              onChange={(e) => setMonthlyHomeBudget(e.target.value)}
+              onValueChange={(value) => setMonthlyHomeBudget(value ?? 0)}
               className="retro-input w-full rounded-xl px-3.5 py-2.5 font-mono text-sm"
             />
           </div>
@@ -1764,12 +1785,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <label className="mb-1 block font-mono text-xs font-semibold uppercase">
               Reserva de Emergência do Lar (R$)
             </label>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
+            <CurrencyInput
+              min={0}
               value={emergencyReserve}
-              onChange={(e) => setEmergencyReserve(e.target.value)}
+              onValueChange={(value) => setEmergencyReserve(value ?? 0)}
               className="retro-input w-full rounded-xl px-3.5 py-2.5 font-mono text-sm"
             />
           </div>
@@ -1939,13 +1958,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <label className="mb-1 block font-mono text-[11px] font-semibold uppercase">
                 Limite (R$)
               </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={cardForm.limit || ''}
-                onChange={(e) =>
-                  setCardForm((f) => ({ ...f, limit: parseFloat(e.target.value) || 0 }))
+              <CurrencyInput
+                min={0}
+                value={cardForm.limit}
+                onValueChange={(value) =>
+                  setCardForm((f) => ({ ...f, limit: value ?? 0 }))
                 }
                 className="retro-input w-full rounded-xl px-3 py-2 font-mono text-sm"
               />
@@ -2065,16 +2082,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <label className="mb-1 block font-mono text-[11px] font-semibold uppercase">
                   Valor Total (R$) *
                 </label>
-                <input
+                <CurrencyInput
                   required
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  value={purchaseForm.amount || ''}
-                  onChange={(e) =>
+                  min={0.01}
+                  value={purchaseForm.amount}
+                  onValueChange={(value) =>
                     setPurchaseForm((f) => ({
                       ...f,
-                      amount: parseFloat(e.target.value) || 0,
+                      amount: value ?? 0,
                     }))
                   }
                   placeholder="0,00"
@@ -2134,13 +2149,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   Cômodo
                 </label>
                 <select
+                  required
                   value={purchaseForm.room}
                   onChange={(e) =>
                     setPurchaseForm((f) => ({ ...f, room: e.target.value as Room }))
                   }
                   className="retro-input w-full rounded-xl px-3 py-2 text-xs"
                 >
-                  {ROOMS.map((r) => (
+                  <option value="" disabled>Selecione um cômodo</option>
+                  {state.rooms.map((r) => (
                     <option key={r} value={r}>
                       {r}
                     </option>

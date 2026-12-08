@@ -285,15 +285,27 @@ export const HeroRoom3D: React.FC<HeroRoom3DProps> = React.memo(
       scene.add(pivot);
 
       const camera = new THREE.PerspectiveCamera(31, w / h, 0.1, 30);
-      camera.position.set(0.15, 0.92, 4.55);
-      camera.lookAt(0.05, 0.05, 0);
+      const fitCamera = () => {
+        const distance = Math.max(4.8, 3.85 / (2 * Math.tan(THREE.MathUtils.degToRad(15.5)) * camera.aspect));
+        camera.position.set(0.15, distance * 0.22, distance);
+        camera.lookAt(0.05, 0.02, 0);
+        camera.updateProjectionMatrix();
+      };
+      fitCamera();
 
       let rafId: number | null = null;
       let dirty = true;
+      let visible = true;
+      const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const start = performance.now();
 
       const animate = () => {
         rafId = null;
-        const dy = targetRotRef.current.y - pivot.rotation.y;
+        if (!visible || document.hidden) return;
+        const time = (performance.now() - start) / 1000;
+        const idle = !motionPreference.matches;
+        const targetY = targetRotRef.current.y + (idle ? Math.sin(time * 0.5) * 0.055 : 0);
+        const dy = targetY - pivot.rotation.y;
         const dx = targetRotRef.current.x - pivot.rotation.x;
         const easing = Math.abs(dy) > 0.0005 || Math.abs(dx) > 0.0005;
 
@@ -302,15 +314,16 @@ export const HeroRoom3D: React.FC<HeroRoom3DProps> = React.memo(
           pivot.rotation.x += dx * 0.12;
           dirty = true;
         } else {
-          pivot.rotation.y = targetRotRef.current.y;
+          pivot.rotation.y = targetY;
           pivot.rotation.x = targetRotRef.current.x;
         }
 
-        if (dirty) {
+        pivot.position.y = -0.78 + (idle ? Math.sin(time * 0.9) * 0.035 : 0);
+        if (dirty || idle) {
           renderer.render(scene, camera);
           dirty = false;
         }
-        if (easing) {
+        if (easing || idle) {
           rafId = requestAnimationFrame(animate);
         }
       };
@@ -325,6 +338,7 @@ export const HeroRoom3D: React.FC<HeroRoom3DProps> = React.memo(
 
       // Subtle playful parallax on pointer hover
       const onPointerMove = (e: PointerEvent) => {
+        if (motionPreference.matches) return;
         const rect = container.getBoundingClientRect();
         const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
         const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
@@ -346,11 +360,19 @@ export const HeroRoom3D: React.FC<HeroRoom3DProps> = React.memo(
         const rw = container.clientWidth || 360;
         const rh = container.clientHeight || 200;
         camera.aspect = rw / rh;
-        camera.updateProjectionMatrix();
+        fitCamera();
         renderer.setSize(rw, rh);
         scheduleRender();
       });
       resizeObserver.observe(container);
+      const visibilityObserver = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) scheduleRender();
+      });
+      visibilityObserver.observe(container);
+      const resume = () => { if (!document.hidden) scheduleRender(); };
+      document.addEventListener('visibilitychange', resume);
+      motionPreference.addEventListener('change', scheduleRender);
 
       scheduleRender();
 
@@ -358,6 +380,9 @@ export const HeroRoom3D: React.FC<HeroRoom3DProps> = React.memo(
         if (rafId !== null) cancelAnimationFrame(rafId);
         renderRef.current = () => {};
         resizeObserver.disconnect();
+        visibilityObserver.disconnect();
+        document.removeEventListener('visibilitychange', resume);
+        motionPreference.removeEventListener('change', scheduleRender);
         container.removeEventListener('pointermove', onPointerMove);
         container.removeEventListener('pointerleave', onPointerLeave);
         pivot.traverse((obj) => {

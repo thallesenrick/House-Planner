@@ -64,6 +64,7 @@ function hydrateAndMigrate(parsed: CasaState | null): CasaState {
 
   return {
     ...parsed,
+    rooms: [...new Set([...(parsed.rooms || []), ...parsed.transactions.map(item => item.room), ...(parsed.installments || []).map(item => item.room), ...(parsed.wishlist || []).map(item => item.room), ...(parsed.products || []).map(item => item.room)].filter(Boolean))],
     cards: hydratedCards,
     settings: {
       ...INITIAL_STATE.settings,
@@ -100,6 +101,7 @@ export function useCasaStore() {
   // Background bootstrap from local file DB (data/casa-db.json) or IndexedDB
   useEffect(() => {
     let cancelled = false;
+    hydratedFromDbRef.current = false;
 
     const initDb = async () => {
       const fileRes = await readFromLocalFileDB();
@@ -161,17 +163,11 @@ export function useCasaStore() {
     return () => window.clearTimeout(timer);
   }, [state]);
 
-  // Flush final snapshot on page unload
+  // Keep the final browser snapshot without overwriting a newer disk import on reload.
   useEffect(() => {
     const handleBeforeUnload = () => {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(latestStateRef.current));
-        fetch('/api/db', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(latestStateRef.current),
-          keepalive: true,
-        }).catch(() => {});
       } catch {
         // ignore
       }
@@ -581,6 +577,24 @@ export function useCasaStore() {
     []
   );
 
+  const saveRoom = useCallback((name: string, previous?: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    setState(prev => {
+      if (prev.rooms.some(room => room !== previous && room.toLocaleLowerCase() === clean.toLocaleLowerCase())) return prev;
+      const rename = <T extends { room: string }>(item: T): T => previous && item.room === previous ? { ...item, room: clean } : item;
+      return {
+        ...prev,
+        rooms: previous ? prev.rooms.map(room => room === previous ? clean : room) : [...prev.rooms, clean],
+        transactions: prev.transactions.map(rename),
+        installments: prev.installments.map(rename),
+        wishlist: prev.wishlist.map(rename),
+        products: prev.products.map(rename),
+        floorPlan: { ...prev.floorPlan, rooms: prev.floorPlan.rooms.map(room => room.roomType === previous ? { ...room, roomType: clean, name: room.name === previous ? clean : room.name } : room) },
+      };
+    });
+  }, []);
+
   const resetDemoData = useCallback(() => {
     setState(INITIAL_STATE);
   }, []);
@@ -621,6 +635,7 @@ export function useCasaStore() {
     addCustomStore,
     deleteCustomStore,
     updateFloorPlan,
+    saveRoom,
     resetDemoData,
     exportJSON,
   };

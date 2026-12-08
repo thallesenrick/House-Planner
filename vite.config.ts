@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -8,6 +9,9 @@ import tailwindcss from '@tailwindcss/vite';
 function casaLocalDbPlugin(): Plugin {
   const dbDir = path.resolve(__dirname, 'data');
   const dbFile = path.join(dbDir, 'casa-db.json');
+  const revision = () => fs.existsSync(dbFile)
+    ? createHash('sha256').update(fs.readFileSync(dbFile)).digest('hex')
+    : 'missing';
 
   const attachMiddleware = (middlewares: {
     use: (
@@ -21,6 +25,7 @@ function casaLocalDbPlugin(): Plugin {
 
       if (req.method === 'GET') {
         try {
+          res.setHeader('ETag', revision());
           if (!fs.existsSync(dbFile)) {
             res.statusCode = 200;
             res.end(JSON.stringify({ exists: false, data: null }));
@@ -42,6 +47,11 @@ function casaLocalDbPlugin(): Plugin {
         req.on('data', (chunk: Buffer) => chunks.push(chunk));
         req.on('end', () => {
           try {
+            if (req.headers['if-match'] !== revision()) {
+              res.statusCode = 409;
+              res.end(JSON.stringify({ ok: false, error: 'Dados atualizados em outra sessão. Recarregue a página antes de salvar.' }));
+              return;
+            }
             const bodyStr = Buffer.concat(chunks).toString('utf-8');
             const parsed = JSON.parse(bodyStr);
             if (!fs.existsSync(dbDir)) {
@@ -50,6 +60,7 @@ function casaLocalDbPlugin(): Plugin {
             const tmpFile = `${dbFile}.tmp`;
             fs.writeFileSync(tmpFile, JSON.stringify(parsed, null, 2), 'utf-8');
             fs.renameSync(tmpFile, dbFile);
+            res.setHeader('ETag', revision());
             res.statusCode = 200;
             res.end(JSON.stringify({ ok: true, savedAt: new Date().toISOString() }));
           } catch (err) {

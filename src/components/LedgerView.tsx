@@ -1,3 +1,4 @@
+import { CurrencyInput } from './CurrencyInput';
 import React, { useMemo, useState } from 'react';
 import {
   ArrowDownRight,
@@ -10,7 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Category, CustomStore, PaymentMethod, Room, Transaction } from '../types';
-import { CATEGORIES, ROOMS } from '../data/seed';
+import { CATEGORIES } from '../data/seed';
 import { BlurText, CountUp, SpotlightCard } from './reactbits';
 import { exportTransactionsCSV, formatBRL, formatDateBR, ROOM_BADGE_COLORS } from '../utils/format';
 import { Modal } from './Modal';
@@ -20,6 +21,8 @@ import { StoreSelect } from './StoreSelect';
 
 interface LedgerViewProps {
   transactions: Transaction[];
+  rooms: string[];
+  onManageRooms: () => void;
   paymentMethods: string[];
   customStores: CustomStore[];
   onAddStore: (store: Omit<CustomStore, 'id'>) => CustomStore;
@@ -36,7 +39,7 @@ const emptyForm = (): Omit<Transaction, 'id'> => ({
   type: 'expense',
   amount: 0,
   category: 'Mercado & Dispensa',
-  room: 'Cozinha',
+  room: '',
   paymentMethod: 'PIX',
   status: 'pago',
   brand: '',
@@ -48,6 +51,8 @@ const emptyForm = (): Omit<Transaction, 'id'> => ({
 
 export const LedgerView: React.FC<LedgerViewProps> = ({
   transactions,
+  rooms,
+  onManageRooms,
   paymentMethods,
   customStores,
   onAddStore,
@@ -260,7 +265,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               className="retro-input w-full rounded-xl px-3 py-2 text-xs"
             >
               <option value="all">Todos Cômodos</option>
-              {ROOMS.map((r) => (
+              {rooms.map((r) => (
                 <option key={r} value={r}>
                   {r}
                 </option>
@@ -454,6 +459,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
         maxWidthClass="max-w-5xl"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          {!rooms.length && <div className="bg-[var(--bg-surface-alt)] rounded-xl border border-dashed p-4 text-sm"><p>Crie um c?modo antes de cadastrar este registro.</p><button type="button" className="retro-btn mt-3 rounded-lg px-3 py-2 font-bold" onClick={onManageRooms}>Cadastrar c?modo na dashboard</button></div>}
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
@@ -499,13 +505,11 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               <label className="mb-1 block font-mono text-[11px] font-semibold uppercase">
                 Valor (R$) *
               </label>
-              <input
+              <CurrencyInput
                 required
-                type="number"
-                step="0.01"
-                min="0.01"
-                value={form.amount || ''}
-                onChange={(e) => setForm((f) => ({ ...f, amount: parseFloat(e.target.value) || 0 }))}
+                min={0.01}
+                value={form.amount}
+                onValueChange={(value) => setForm((f) => ({ ...f, amount: value ?? 0 }))}
                 placeholder="0,00"
                 className="retro-input w-full rounded-xl px-3 py-2 font-mono text-sm"
               />
@@ -528,8 +532,10 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                 value={form.room}
                 onChange={(e) => setForm((f) => ({ ...f, room: e.target.value as Room }))}
                 className="retro-input w-full rounded-xl px-3 py-2 text-xs"
+                required
               >
-                {ROOMS.map((r) => (
+<option value="" disabled>Selecione um cômodo</option>
+                {rooms.map((r) => (
                   <option key={r} value={r}>{r}</option>
                 ))}
               </select>

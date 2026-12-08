@@ -2,15 +2,7 @@ import type { Model3DColors, Model3DId } from './components/furniture3d/catalog'
 
 export type NavTab = 'dashboard' | 'ledger' | 'installments' | 'wishlist' | 'products';
 
-export type Room =
-  | 'Cozinha'
-  | 'Sala'
-  | 'Quarto'
-  | 'Escritório'
-  | 'Banheiro'
-  | 'Lavanderia'
-  | 'Varanda'
-  | 'Geral';
+export type Room = string;
 
 export type Category =
   | 'Contas Fixas'
@@ -221,6 +213,7 @@ export interface CustomStore {
 }
 
 export interface CasaState {
+  rooms: string[];
   settings: BudgetSettings;
   cards: CreditCard[];
   customStores?: CustomStore[];

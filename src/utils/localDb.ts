@@ -3,6 +3,7 @@ import { CasaState } from '../types';
 const IDB_NAME = 'casa_os_local_db';
 const IDB_STORE = 'snapshots';
 const IDB_KEY = 'primary_state';
+let fileRevision: string | null = null;
 
 function openIDB(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
@@ -58,6 +59,7 @@ export async function readFromLocalFileDB(): Promise<{ exists: boolean; data: Ca
   try {
     const res = await fetch('/api/db', { cache: 'no-store' });
     if (!res.ok) return { exists: false, data: null };
+    fileRevision = res.headers.get('ETag');
     const json = (await res.json()) as { exists?: boolean; data?: CasaState | null };
     return { exists: Boolean(json.exists), data: json.data ?? null };
   } catch {
@@ -67,11 +69,13 @@ export async function readFromLocalFileDB(): Promise<{ exists: boolean; data: Ca
 
 export async function writeToLocalFileDB(state: CasaState): Promise<boolean> {
   try {
+    if (!fileRevision) return false;
     const res = await fetch('/api/db', {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'If-Match': fileRevision },
       body: JSON.stringify(state),
     });
+    if (res.ok) fileRevision = res.headers.get('ETag');
     return res.ok;
   } catch {
     return false;

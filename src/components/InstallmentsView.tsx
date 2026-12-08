@@ -1,3 +1,4 @@
+import { CurrencyInput } from './CurrencyInput';
 import React, { useMemo, useState } from 'react';
 import {
   CalendarCheck2,
@@ -19,7 +20,7 @@ import {
   YAxis,
 } from 'recharts';
 import { Category, CustomStore, InstallmentPlan, PaymentMethod, Room } from '../types';
-import { CATEGORIES, ROOMS } from '../data/seed';
+import { CATEGORIES } from '../data/seed';
 import { AnimatedListItem, BlurText, CountUp, SpotlightCard } from './reactbits';
 import { buildInstallmentForecast, formatBRL, getEndMonthLabel } from '../utils/format';
 import { Modal } from './Modal';
@@ -29,6 +30,8 @@ import { StoreSelect } from './StoreSelect';
 
 interface InstallmentsViewProps {
   installments: InstallmentPlan[];
+  rooms: string[];
+  onManageRooms: () => void;
   paymentMethods: string[];
   customStores: CustomStore[];
   onAddStore: (store: Omit<CustomStore, 'id'>) => CustomStore;
@@ -44,7 +47,7 @@ const emptyPlan = (defaultCard = 'PIX'): Omit<InstallmentPlan, 'id'> => ({
   store: '',
   productUrl: '',
   category: 'Eletrodomésticos',
-  room: 'Cozinha',
+  room: '',
   card: defaultCard,
   totalAmount: 0,
   totalInstallments: 6,
@@ -58,6 +61,8 @@ const emptyPlan = (defaultCard = 'PIX'): Omit<InstallmentPlan, 'id'> => ({
 
 export const InstallmentsView: React.FC<InstallmentsViewProps> = ({
   installments,
+  rooms,
+  onManageRooms,
   paymentMethods,
   customStores,
   onAddStore,
@@ -551,6 +556,7 @@ export const InstallmentsView: React.FC<InstallmentsViewProps> = ({
         maxWidthClass="max-w-5xl"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          {!rooms.length && <div className="bg-[var(--bg-surface-alt)] rounded-xl border border-dashed p-4 text-sm"><p>Crie um c?modo antes de cadastrar este registro.</p><button type="button" className="retro-btn mt-3 rounded-lg px-3 py-2 font-bold" onClick={onManageRooms}>Cadastrar c?modo na dashboard</button></div>}
           <Model3DPicker
             value={form.model3d || 'decoracao'}
             colors={form.model3dColors}
@@ -615,14 +621,12 @@ export const InstallmentsView: React.FC<InstallmentsViewProps> = ({
               <label className="mb-1 block font-mono text-[11px] font-semibold uppercase">
                 Valor Total (R$) *
               </label>
-              <input
+              <CurrencyInput
                 required
-                type="number"
-                step="0.01"
-                min="1"
-                value={form.totalAmount || ''}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, totalAmount: parseFloat(e.target.value) || 0 }))
+                min={1}
+                value={form.totalAmount}
+                onValueChange={(value) =>
+                  setForm((f) => ({ ...f, totalAmount: value ?? 0 }))
                 }
                 className="retro-input w-full rounded-xl px-3 py-2 font-mono text-sm"
               />
@@ -699,8 +703,10 @@ export const InstallmentsView: React.FC<InstallmentsViewProps> = ({
                 value={form.room}
                 onChange={(e) => setForm((f) => ({ ...f, room: e.target.value as Room }))}
                 className="retro-input w-full rounded-xl px-3 py-2 text-xs"
+                required
               >
-                {ROOMS.map((r) => (
+<option value="" disabled>Selecione um cômodo</option>
+                {rooms.map((r) => (
                   <option key={r} value={r}>{r}</option>
                 ))}
               </select>

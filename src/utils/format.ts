@@ -1,10 +1,8 @@
 import { Category, InstallmentPlan, Room, Transaction } from '../types';
+import { formatCurrency } from './currency';
 
 export function formatBRL(value: number): string {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(value);
+  return formatCurrency(value);
 }
 
 export function formatDateBR(isoDate: string): string {
