@@ -1,4 +1,5 @@
 import { CurrencyInput } from './CurrencyInput';
+import { CategoryBadge } from './CategoryBadge';
 import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -30,6 +31,8 @@ import { Modal } from './Modal';
 import { Furniture3DThumb, Model3DPicker } from './furniture3d';
 import { StoreBadge } from './StoreBadge';
 import { StoreSelect } from './StoreSelect';
+import { StatusBadge } from './StatusBadge';
+import { WISHLIST_STATUS_OPTIONS } from '../utils/status';
 
 interface WishlistViewProps {
   wishlist: WishlistItem[];
@@ -70,12 +73,7 @@ const emptyWish = (): Omit<WishlistItem, 'id' | 'createdAt'> => ({
   model3dColors: undefined,
 });
 
-const STATUS_LABELS: Record<WishlistStatus, { label: string; color: string }> = {
-  pesquisando: { label: 'Pesquisa', color: '#2c5aa0' },
-  aguardando_promo: { label: 'Aguardando', color: '#d4941e' },
-  pronto: { label: 'Pronto p/ Comprar', color: '#2b6e52' },
-  comprado: { label: 'Comprado ✓', color: '#575248' },
-};
+// Status labels and colors are unified via StatusBadge & src/utils/status.ts
 
 const PRIORITY_LABELS: Record<WishlistPriority, { label: string; short: string; bg: string }> = {
   alta: { label: 'Prioridade Alta', short: 'ALTA', bg: '#e05a2b' },
@@ -383,10 +381,11 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
             >
               <option value="active">Apenas Ativos</option>
               <option value="all">Todos (incl. Comprados)</option>
-              <option value="aguardando_promo">Aguardando</option>
-              <option value="pesquisando">Pesquisa</option>
-              <option value="pronto">Pronto p/ Comprar</option>
-              <option value="comprado">Comprados</option>
+              {WISHLIST_STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -422,7 +421,6 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
               <tbody className="divide-y" style={{ borderColor: 'var(--border-soft)' }}>
                 {filtered.map((item) => {
                   const prio = PRIORITY_LABELS[item.priority];
-                  const st = STATUS_LABELS[item.status];
                   return (
                     <tr
                       key={item.id}
@@ -478,7 +476,7 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
                       <td className="max-w-xs px-3.5 py-3">
                         <div className="font-semibold leading-snug">{item.title}</div>
                         <div className="font-mono text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                          {item.brand} · {item.category}
+                          {item.brand} · <CategoryBadge category={item.category} />
                         </div>
                       </td>
                       <td className="px-3 py-3 text-center font-mono font-bold">
@@ -502,16 +500,7 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-3 py-3">
-                        <span
-                          className="rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold uppercase"
-                          style={{
-                            borderColor: 'var(--border-strong)',
-                            backgroundColor: 'var(--bg-surface-alt)',
-                            color: st.color,
-                          }}
-                        >
-                          {st.label}
-                        </span>
+                        <StatusBadge status={item.status} />
                       </td>
                       <td className="whitespace-nowrap px-3.5 py-3 text-right">
                         <div className="inline-flex items-center gap-1">
@@ -586,7 +575,6 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((item, idx) => {
             const prio = PRIORITY_LABELS[item.priority];
-            const st = STATUS_LABELS[item.status];
             return (
               <AnimatedListItem key={item.id} index={idx}>
                 <SpotlightCard className="flex h-full flex-col justify-between p-5">
@@ -614,16 +602,7 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
                           {prio.short}
                         </span>
                       </div>
-                      <span
-                        className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold uppercase"
-                        style={{
-                          borderColor: 'var(--border-strong)',
-                          backgroundColor: 'var(--bg-surface-alt)',
-                          color: st.color,
-                        }}
-                      >
-                        {st.label}
-                      </span>
+                      <StatusBadge status={item.status} />
                     </div>
 
                     <div className="my-3">
@@ -936,10 +915,11 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
                 }
                 className="retro-input w-full rounded-xl px-3 py-2 text-xs"
               >
-                <option value="aguardando_promo">Aguardando</option>
-                <option value="pesquisando">Pesquisa</option>
-                <option value="pronto">Pronto p/ Comprar</option>
-                <option value="comprado">Comprado</option>
+                {WISHLIST_STATUS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
           </div>

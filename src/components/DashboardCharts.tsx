@@ -1,6 +1,6 @@
 import { useReducedMotion } from 'framer-motion';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, BarChart3, PieChart as PieChartIcon } from 'lucide-react';
+import { Activity, BarChart3, PieChart as PieChartIcon, ShieldCheck, Sparkles } from 'lucide-react';
 import {
   Area,
   AreaChart,
@@ -11,14 +11,24 @@ import {
   Legend,
   Pie,
   PieChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import { CasaState } from '../types';
+import { CasaState, Category } from '../types';
+import { CategoryVisualMark } from './BrandMark';
+import { StoreLogoIcon } from './StoreBadge';
 import { SpotlightCard } from './reactbits';
-import { buildInstallmentForecast, formatBRL } from '../utils/format';
+import { CATEGORY_COLORS } from '../utils/format';
+import { usePrivacy } from '../contexts/PrivacyContext';
+import {
+  computeEnhancedForecast,
+  computeMonthSummary,
+  formatMonthLabel,
+  installmentChargeForMonth,
+} from '../utils/dashboardMetrics';
 
 export interface DashboardChartCardProps {
   state: CasaState;
@@ -31,9 +41,15 @@ function useChartReveal() {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     if (!ref.current) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) { setVisible(true); observer.disconnect(); }
-    }, { threshold: 0.15 });
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.15 }
+    );
     observer.observe(ref.current);
     return () => observer.disconnect();
   }, []);
@@ -101,6 +117,7 @@ const OrganicAreaChart: React.FC<{
   showLegend?: boolean;
 }> = React.memo(({ data, xKey, series, showLegend = false }) => {
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const { fmt: formatBRL, fmtAxis } = usePrivacy();
 
   const labelByKey = useMemo(() => {
     const map: Record<string, string> = {};
@@ -115,9 +132,15 @@ const OrganicAreaChart: React.FC<{
   useEffect(() => {
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) { setVisible(true); observer.disconnect(); }
-    }, { threshold: 0.15 });
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.15 }
+    );
     observer.observe(wrapper);
     return () => observer.disconnect();
   }, []);
@@ -125,7 +148,11 @@ const OrganicAreaChart: React.FC<{
   return (
     <div ref={wrapperRef} className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart key={visible ? "revealed" : "waiting"} data={data} margin={{ top: 12, right: 14, left: 0, bottom: 2 }}>
+        <AreaChart
+          key={visible ? 'revealed' : 'waiting'}
+          data={data}
+          margin={{ top: 12, right: 14, left: 0, bottom: 2 }}
+        >
           <defs>
             {series.map((s) => (
               <linearGradient key={s.gradId} id={s.gradId} x1="0" y1="0" x2="0" y2="1">
@@ -142,7 +169,7 @@ const OrganicAreaChart: React.FC<{
             tickLine={false}
           />
           <YAxis
-            tickFormatter={(v) => `R$${v}`}
+            tickFormatter={(v) => fmtAxis(Number(v))}
             tick={{ fill: 'var(--ink-secondary)', fontSize: 10, fontFamily: 'JetBrains Mono' }}
             axisLine={false}
             tickLine={false}
@@ -193,15 +220,20 @@ const OrganicAreaChart: React.FC<{
 });
 
 /**
- * ROW 3 RIGHT: Gastos / Wishlist por Categoria (Donut + Clean Aligned Legend)
+ * Gastos por Categoria (Donut + Clean Aligned Legend + Raio-X Fixo/Variável/Parcelado)
  */
 export const CategoryDonutCard: React.FC<DashboardChartCardProps> = React.memo(
   ({ state, accentColor, activeMonth }) => {
+    const { fmt: formatBRL } = usePrivacy();
     const [hoveredSlice, setHoveredSlice] = useState<number | null>(null);
     const [autoSlice, setAutoSlice] = useState<number>(0);
 
     const reducedMotion = useReducedMotion();
     const reveal = useChartReveal();
+    const summary = useMemo(
+      () => computeMonthSummary(state, activeMonth),
+      [state, activeMonth]
+    );
     const activeWishlist = useMemo(
       () => state.wishlist.filter((w) => w.status !== 'comprado'),
       [state.wishlist]
@@ -209,15 +241,23 @@ export const CategoryDonutCard: React.FC<DashboardChartCardProps> = React.memo(
     const monthExpenses = useMemo(
       () =>
         state.transactions.filter(
-          (t) => t.type === 'expense' && t.date.startsWith(activeMonth)
+          (t) =>
+            t.type === 'expense' &&
+            !t.installmentRef &&
+            (t.invoiceMonth ?? t.date.slice(0, 7)) === activeMonth
         ),
       [state.transactions, activeMonth]
     );
-    const activePlans = useMemo(
-      () => state.installments.filter((p) => p.paidInstallments < p.totalInstallments),
-      [state.installments]
+    const activeCharges = useMemo(
+      () =>
+        state.installments
+          .map((p) => ({ plan: p, charge: installmentChargeForMonth(p, activeMonth) }))
+          .filter((item): item is { plan: typeof item.plan; charge: NonNullable<typeof item.charge> } =>
+            Boolean(item.charge && item.charge.amount > 0)
+          ),
+      [state.installments, activeMonth]
     );
-    const hasRealSpending = monthExpenses.length > 0 || activePlans.length > 0;
+    const hasRealSpending = monthExpenses.length > 0 || activeCharges.length > 0;
 
     const pieData = useMemo(() => {
       const map: Record<string, number> = {};
@@ -225,8 +265,8 @@ export const CategoryDonutCard: React.FC<DashboardChartCardProps> = React.memo(
         monthExpenses.forEach((t) => {
           map[t.category] = (map[t.category] || 0) + t.amount;
         });
-        activePlans.forEach((p) => {
-          map[p.category] = (map[p.category] || 0) + p.totalAmount / p.totalInstallments;
+        activeCharges.forEach(({ plan, charge }) => {
+          map[plan.category] = (map[plan.category] || 0) + charge.amount;
         });
       } else {
         activeWishlist.forEach((w) => {
@@ -238,11 +278,17 @@ export const CategoryDonutCard: React.FC<DashboardChartCardProps> = React.memo(
         .map(([name, value], idx) => ({
           name,
           value: Number(value.toFixed(2)),
-          color: idx === 0 ? accentColor : VIVID_PALETTE[(idx - 1) % VIVID_PALETTE.length],
+          color:
+            CATEGORY_COLORS[name as Category] ??
+            (idx === 0 ? accentColor : VIVID_PALETTE[(idx - 1) % VIVID_PALETTE.length]),
         }));
       const total = items.reduce((acc, i) => acc + i.value, 0);
       return { items, total };
-    }, [hasRealSpending, monthExpenses, activePlans, activeWishlist, accentColor]);
+    }, [hasRealSpending, monthExpenses, activeCharges, activeWishlist, accentColor]);
+
+    useEffect(() => {
+      setAutoSlice(0);
+    }, [activeMonth, pieData.items.length]);
 
     useEffect(() => {
       if (pieData.items.length <= 1 || hoveredSlice !== null) return;
@@ -252,14 +298,26 @@ export const CategoryDonutCard: React.FC<DashboardChartCardProps> = React.memo(
       return () => window.clearInterval(id);
     }, [pieData.items.length, hoveredSlice]);
 
-    const highlightedIdx = hoveredSlice !== null ? hoveredSlice : autoSlice;
+    const highlightedIdx =
+      hoveredSlice !== null
+        ? hoveredSlice
+        : pieData.items.length > 0
+        ? autoSlice % pieData.items.length
+        : 0;
     const activeSlice = pieData.items[highlightedIdx] || null;
 
+    const splitTotal = summary.totalCommitted || 1;
+    const splitSegments = [
+      { label: 'Fixos', value: summary.fixedTotal, color: '#2563EB' },
+      { label: 'Parcelas', value: summary.installmentsTotal, color: '#F97316' },
+      { label: 'Variáveis', value: summary.variableTotal, color: accentColor },
+    ];
+
     return (
-      <SpotlightCard interactive={false} className="dashboard-chart h-full p-4">
-        <div ref={reveal.ref} className="flex h-full flex-col justify-between">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
+      <SpotlightCard interactive={false} className="dashboard-chart h-full p-5">
+        <div ref={reveal.ref} className="flex h-full flex-col justify-between gap-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2.5">
               <span
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
                 style={{
@@ -270,29 +328,74 @@ export const CategoryDonutCard: React.FC<DashboardChartCardProps> = React.memo(
               >
                 <PieChartIcon className="h-4 w-4" />
               </span>
-              <h3 className="font-display text-base font-bold leading-tight">
-                {hasRealSpending ? 'Gastos por Categoria' : 'Gastos por Categoria'}
-              </h3>
+              <div>
+                <h3 className="font-display text-base font-bold leading-tight">
+                  {hasRealSpending ? 'Gastos por Categoria' : 'Wishlist por Categoria'}
+                </h3>
+                <p className="mt-0.5 font-mono text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
+                  {hasRealSpending
+                    ? `${formatMonthLabel(activeMonth, 'short')} · ${pieData.items.length} categorias ativas`
+                    : 'Distribuição estimada dos desejos ativos.'}
+                </p>
+              </div>
             </div>
           </div>
 
+          {/* Raio-X Fixo vs Parcelas vs Variáveis */}
+          {hasRealSpending && summary.totalCommitted > 0 && (
+            <div
+              className="rounded-xl border p-2.5"
+              style={{
+                borderColor: 'var(--border-soft)',
+                backgroundColor: 'var(--bg-surface-alt)',
+              }}
+            >
+              <div className="mb-1.5 flex h-2 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
+                {splitSegments.map((seg) => {
+                  const pct = (seg.value / splitTotal) * 100;
+                  if (pct <= 0) return null;
+                  return (
+                    <div
+                      key={seg.label}
+                      title={`${seg.label}: ${formatBRL(seg.value)} (${pct.toFixed(0)}%)`}
+                      style={{ width: `${pct}%`, backgroundColor: seg.color }}
+                      className="h-full transition-all duration-700"
+                    />
+                  );
+                })}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+                {splitSegments.map((seg) => (
+                  <span key={seg.label} className="inline-flex items-center gap-1">
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: seg.color }}
+                    />
+                    <span style={{ color: 'var(--ink-secondary)' }}>{seg.label}:</span>
+                    <strong className="tabular-nums">{formatBRL(seg.value)}</strong>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="grid flex-1 grid-cols-1 items-center gap-3 sm:grid-cols-12">
-            <div className="relative h-40 w-full sm:col-span-5 sm:h-44">
+            <div className="relative h-44 w-full sm:col-span-5 sm:h-48">
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart key={reveal.visible ? "visible" : "waiting"}>
+                <PieChart key={reveal.visible ? 'visible' : 'waiting'}>
                   <Pie
                     data={pieData.items}
                     dataKey="value"
                     nameKey="name"
                     cx="50%"
                     cy="50%"
-                    innerRadius={45}
-                    outerRadius={67}
+                    innerRadius={47}
+                    outerRadius={70}
                     paddingAngle={3}
                     stroke="rgba(255,255,255,0.65)"
                     strokeWidth={1.5}
                     isAnimationActive={!reducedMotion && reveal.visible}
-                    animationDuration={1100}
+                    animationDuration={1000}
                     animationEasing="ease-out"
                     onMouseEnter={(_, idx) => setHoveredSlice(idx)}
                     onMouseLeave={() => setHoveredSlice(null)}
@@ -301,7 +404,7 @@ export const CategoryDonutCard: React.FC<DashboardChartCardProps> = React.memo(
                       <Cell
                         key={entry.name}
                         fill={entry.color}
-                        fillOpacity={highlightedIdx === idx ? 1 : 0.48}
+                        fillOpacity={highlightedIdx === idx ? 1 : 0.45}
                         style={{ cursor: 'pointer', transition: 'fill-opacity 0.3s ease' }}
                       />
                     ))}
@@ -315,7 +418,7 @@ export const CategoryDonutCard: React.FC<DashboardChartCardProps> = React.memo(
 
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
                 <span
-                  className="max-w-[88px] truncate font-mono text-[9px] font-bold uppercase"
+                  className="max-w-[90px] truncate font-mono text-[9px] font-bold uppercase"
                   style={{ color: activeSlice?.color || 'var(--ink-muted)' }}
                 >
                   {activeSlice ? activeSlice.name : 'TOTAL'}
@@ -334,7 +437,7 @@ export const CategoryDonutCard: React.FC<DashboardChartCardProps> = React.memo(
               </div>
             </div>
 
-            <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1 sm:col-span-7">
+            <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1 sm:col-span-7">
               {pieData.items.map((item, idx) => {
                 const pct = pieData.total > 0 ? (item.value / pieData.total) * 100 : 0;
                 const isHot = highlightedIdx === idx;
@@ -349,11 +452,8 @@ export const CategoryDonutCard: React.FC<DashboardChartCardProps> = React.memo(
                       backgroundColor: isHot ? 'var(--accent-tint-10)' : 'var(--bg-surface)',
                     }}
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: item.color }}
-                      />
+                    <div className="flex min-w-0 items-center gap-2">
+                      <CategoryVisualMark category={item.name} size="xs" />
                       <span className="truncate font-semibold">{item.name}</span>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px]">
@@ -382,13 +482,16 @@ export const CategoryDonutCard: React.FC<DashboardChartCardProps> = React.memo(
 );
 
 /**
- * ROW 4 LEFT: Linhas: PIX vs. Valor Total (Fixed Dots + Organic Breathing Line + Area Fade)
+ * Projeção de Parcelas + Fixos (8 Meses) & PIX vs. Valor Total
  */
 export const OrganicLineCard: React.FC<DashboardChartCardProps> = React.memo(
-  ({ state, accentColor }) => {
-    const [lineMode, setLineMode] = useState<'pix_vs_total' | 'forecast'>('pix_vs_total');
+  ({ state, accentColor, activeMonth }) => {
+    const { fmt: formatBRL } = usePrivacy();
+    const hasPlans = state.installments.length > 0;
+    const [lineMode, setLineMode] = useState<'forecast' | 'pix_vs_total'>(
+      hasPlans ? 'forecast' : 'pix_vs_total'
+    );
 
-    const reducedMotion = useReducedMotion();
     const reveal = useChartReveal();
     const activeWishlist = useMemo(
       () => state.wishlist.filter((w) => w.status !== 'comprado'),
@@ -402,19 +505,22 @@ export const OrganicLineCard: React.FC<DashboardChartCardProps> = React.memo(
       });
       activeWishlist.forEach((w) => {
         const pix = w.targetPrice ?? w.estimatedPrice;
+        if (!map[w.room]) map[w.room] = { room: w.room, pix: 0, total: 0 };
         map[w.room].pix += pix;
         map[w.room].total += w.estimatedPrice;
       });
-      return state.rooms.map((r) => ({
-        room: r,
-        pix: Number(map[r].pix.toFixed(2)),
-        total: Number(map[r].total.toFixed(2)),
-      })).sort((a, b) => b.total - a.total);
+      return Object.values(map)
+        .map((entry) => ({
+          room: entry.room,
+          pix: Number(entry.pix.toFixed(2)),
+          total: Number(entry.total.toFixed(2)),
+        }))
+        .sort((a, b) => b.total - a.total);
     }, [activeWishlist, state.rooms]);
 
-    const forecastData = useMemo(
-      () => buildInstallmentForecast(state.installments, 6),
-      [state.installments]
+    const forecast = useMemo(
+      () => computeEnhancedForecast(state, activeMonth, 8),
+      [state, activeMonth]
     );
 
     const pixVsTotalSeries = useMemo<OrganicWaveSeries[]>(
@@ -443,20 +549,28 @@ export const OrganicLineCard: React.FC<DashboardChartCardProps> = React.memo(
       () => [
         {
           key: 'total',
-          label: 'Parcelas',
+          label: 'Parcelas + Fixos',
+          color: '#2563EB',
+          gradId: 'homeForecastTotalFill',
+          dashed: true,
+          fillTopOpacity: 0.1,
+        },
+        {
+          key: 'installments',
+          label: 'Parcelas Ativas',
           color: accentColor,
           gradId: 'homeForecastFill',
           pulsingDot: true,
-          fillTopOpacity: 0.16,
+          fillTopOpacity: 0.18,
         },
       ],
       [accentColor]
     );
 
     return (
-      <SpotlightCard interactive={false} className="dashboard-chart h-full p-4">
-        <div ref={reveal.ref} className="flex h-full flex-col justify-between">
-          <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+      <SpotlightCard interactive={false} className="dashboard-chart h-full p-5">
+        <div ref={reveal.ref} className="flex h-full flex-col justify-between gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-start gap-2.5">
               <span
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
@@ -470,14 +584,16 @@ export const OrganicLineCard: React.FC<DashboardChartCardProps> = React.memo(
               </span>
               <div>
                 <h3 className="font-display text-base font-bold leading-tight">
-                  {lineMode === 'pix_vs_total'
-                    ? 'Linhas: PIX vs. Valor Total'
-                    : 'Linha de Projeção (6 Meses)'}
+                  {lineMode === 'forecast'
+                    ? 'Projeção Futura (8 Meses)'
+                    : 'Wishlist: PIX vs. Prazo'}
                 </h3>
                 <p className="mt-0.5 font-mono text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-                  {lineMode === 'pix_vs_total'
-                    ? 'Todos os cômodos comparando valor total e desconto no PIX.'
-                    : 'Curva futura de parcelas ativas nos próximos meses.'}
+                  {lineMode === 'forecast'
+                    ? forecast.reliefMonthLabel && forecast.reliefDropAmount > 0
+                      ? `Alívio previsto em ${forecast.reliefMonthLabel}: -${formatBRL(forecast.reliefDropAmount)}/mês em parcelas.`
+                      : 'Curva futura de parcelas ativas somada às contas recorrentes.'
+                    : 'Todos os cômodos comparando valor total e desconto no PIX.'}
                 </p>
               </div>
             </div>
@@ -491,6 +607,18 @@ export const OrganicLineCard: React.FC<DashboardChartCardProps> = React.memo(
             >
               <button
                 type="button"
+                onClick={() => setLineMode('forecast')}
+                className="cursor-pointer rounded-full px-2.5 py-0.5 transition-colors"
+                style={{
+                  backgroundColor:
+                    lineMode === 'forecast' ? 'var(--accent-primary)' : 'transparent',
+                  color: lineMode === 'forecast' ? '#fff' : 'var(--ink-secondary)',
+                }}
+              >
+                8 Meses
+              </button>
+              <button
+                type="button"
                 onClick={() => setLineMode('pix_vs_total')}
                 className="cursor-pointer rounded-full px-2.5 py-0.5 transition-colors"
                 style={{
@@ -501,22 +629,10 @@ export const OrganicLineCard: React.FC<DashboardChartCardProps> = React.memo(
               >
                 PIX × Prazo
               </button>
-              <button
-                type="button"
-                onClick={() => setLineMode('forecast')}
-                className="cursor-pointer rounded-full px-2.5 py-0.5 transition-colors"
-                style={{
-                  backgroundColor:
-                    lineMode === 'forecast' ? 'var(--accent-primary)' : 'transparent',
-                  color: lineMode === 'forecast' ? '#fff' : 'var(--ink-secondary)',
-                }}
-              >
-                6 Meses
-              </button>
             </div>
           </div>
 
-          <div className="h-44 w-full sm:h-48">
+          <div className="h-48 w-full sm:h-52">
             {lineMode === 'pix_vs_total' ? (
               <OrganicAreaChart
                 data={roomLineData}
@@ -526,12 +642,53 @@ export const OrganicLineCard: React.FC<DashboardChartCardProps> = React.memo(
               />
             ) : (
               <OrganicAreaChart
-                data={forecastData}
+                data={forecast.points.map((p) => ({
+                  month: p.month,
+                  installments: p.installments,
+                  total: p.total,
+                }))}
                 xKey="month"
+                showLegend
                 series={forecastSeries}
               />
             )}
           </div>
+
+          {lineMode === 'forecast' && forecast.endingThisMonth.length > 0 && (
+            <div
+              className="flex flex-wrap items-center gap-1.5 border-t pt-2.5 font-mono text-[10px]"
+              style={{ borderColor: 'var(--border-soft)' }}
+            >
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold"
+                style={{
+                  backgroundColor: 'rgba(22, 163, 74, 0.12)',
+                  color: 'var(--accent-green)',
+                }}
+              >
+                <Sparkles className="h-3 w-3" />
+                Última parcela neste mês ({formatBRL(forecast.endingThisMonthTotal)}):
+              </span>
+              {forecast.endingThisMonth.slice(0, 3).map((p) => (
+                <span
+                  key={p.id}
+                  className="rounded-full border px-2 py-0.5"
+                  style={{
+                    borderColor: 'var(--border-soft)',
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--ink-secondary)',
+                  }}
+                >
+                  {p.title}
+                </span>
+              ))}
+              {forecast.endingThisMonth.length > 3 && (
+                <span style={{ color: 'var(--ink-muted)' }}>
+                  +{forecast.endingThisMonth.length - 3}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </SpotlightCard>
     );
@@ -539,10 +696,11 @@ export const OrganicLineCard: React.FC<DashboardChartCardProps> = React.memo(
 );
 
 /**
- * ROW 4 RIGHT: Barras: Total por Loja / Por Prioridade (Clean Vibrant Single-Column Bars)
+ * Barras: Total por Loja / Por Prioridade
  */
 export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
   ({ state, accentColor }) => {
+    const { fmt: formatBRL, fmtAxis } = usePrivacy();
     const [barMode, setBarMode] = useState<'store' | 'priority'>('store');
     const [barPulseIndex, setBarPulseIndex] = useState<number>(0);
 
@@ -570,7 +728,7 @@ export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
         }))
         .sort((a, b) => b.total - a.total)
         .slice(0, 7);
-    }, [activeWishlist, state.rooms]);
+    }, [activeWishlist]);
 
     const priorityBarData = useMemo(() => {
       const defs = [
@@ -590,7 +748,7 @@ export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
           color: d.color,
         };
       });
-    }, [activeWishlist, state.rooms]);
+    }, [activeWishlist]);
 
     const activeBarList = barMode === 'store' ? storeBarData : priorityBarData;
 
@@ -603,9 +761,9 @@ export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
     }, [activeBarList.length]);
 
     return (
-      <SpotlightCard interactive={false} className="dashboard-chart h-full p-4">
-        <div ref={reveal.ref} className="flex h-full flex-col justify-between">
-          <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+      <SpotlightCard interactive={false} className="dashboard-chart h-full p-5">
+        <div ref={reveal.ref} className="flex h-full flex-col justify-between gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-start gap-2.5">
               <span
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
@@ -619,11 +777,11 @@ export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
               </span>
               <div>
                 <h3 className="font-display text-base font-bold leading-tight">
-                  {barMode === 'store' ? 'Barras: Total por Loja' : 'Barras: Por Prioridade'}
+                  {barMode === 'store' ? 'Wishlist por Loja' : 'Wishlist por Prioridade'}
                 </h3>
                 <p className="mt-0.5 font-mono text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
                   {barMode === 'store'
-                    ? 'Onde está concentrado o orçamento das suas compras.'
+                    ? 'Onde está concentrado o orçamento das suas compras planejadas.'
                     : 'Distribuição financeira entre prioridade alta, média e baixa.'}
                 </p>
               </div>
@@ -661,9 +819,13 @@ export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
             </div>
           </div>
 
-          <div className="h-44 w-full sm:h-48">
+          <div className="h-48 w-full sm:h-52">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart key={reveal.visible ? "visible" : "waiting"} data={activeBarList} margin={{ top: 10, right: 12, left: 0, bottom: 2 }}>
+              <BarChart
+                key={reveal.visible ? 'visible' : 'waiting'}
+                data={activeBarList}
+                margin={{ top: 10, right: 12, left: 0, bottom: 2 }}
+              >
                 <defs>
                   <linearGradient id="storeBarAccent" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor={accentColor} stopOpacity={1} />
@@ -678,7 +840,7 @@ export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
                   tickLine={false}
                 />
                 <YAxis
-                  tickFormatter={(v) => `R$${v}`}
+                  tickFormatter={(v) => fmtAxis(Number(v))}
                   tick={{ fill: 'var(--ink-secondary)', fontSize: 10, fontFamily: 'JetBrains Mono' }}
                   axisLine={false}
                   tickLine={false}
@@ -707,7 +869,7 @@ export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
                   strokeWidth={1}
                   isAnimationActive={!reducedMotion && reveal.visible}
                   animationDuration={1100}
-                    animationEasing="ease-out"
+                  animationEasing="ease-out"
                 >
                   {activeBarList.map((entry, idx) => (
                     <Cell
@@ -727,6 +889,148 @@ export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
               </BarChart>
             </ResponsiveContainer>
           </div>
+
+          {barMode === 'store' && storeBarData.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 border-t pt-2.5" style={{ borderColor: 'var(--border-soft)' }}>
+              {storeBarData.map((s) => (
+                <span
+                  key={s.label}
+                  className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px]"
+                  style={{
+                    borderColor: 'var(--border-soft)',
+                    backgroundColor: 'var(--bg-surface)',
+                  }}
+                >
+                  <StoreLogoIcon store={s.label} size="xs" />
+                  <span className="font-semibold">{s.label}</span>
+                  <strong className="tabular-nums">{formatBRL(s.total)}</strong>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      </SpotlightCard>
+    );
+  }
+);
+
+/**
+ * Reserva do lar por mês (com linha de meta + progresso)
+ */
+export const ReserveChartCard: React.FC<DashboardChartCardProps> = React.memo(
+  ({ state, accentColor }) => {
+    const reduced = useReducedMotion();
+    const { fmt: formatBRL, fmtAxis } = usePrivacy();
+    const history = state.settings.reserveHistory ?? {};
+    const current = new Date().toLocaleDateString('sv-SE').slice(0, 7);
+    const goal = state.settings.reserveGoal ?? 0;
+    const reserve = state.settings.emergencyReserve;
+    const pctGoal = goal > 0 ? Math.min(100, (reserve / goal) * 100) : 0;
+
+    const data = Object.entries({ ...history, [current]: reserve })
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-12)
+      .map(([month, value]) => ({
+        month: new Date(month + '-02T12:00:00')
+          .toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' })
+          .replace('.', ''),
+        value,
+      }));
+
+    return (
+      <SpotlightCard interactive={false} className="dashboard-chart h-full p-5">
+        <div className="flex h-full flex-col justify-between gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex items-start gap-2.5">
+              <span
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
+                style={{
+                  borderColor: 'var(--accent-border-30)',
+                  backgroundColor: 'var(--accent-tint-15)',
+                  color: 'var(--accent-primary)',
+                }}
+              >
+                <ShieldCheck className="h-4 w-4" />
+              </span>
+              <div>
+                <h3 className="font-display text-base font-bold leading-tight">
+                  Reserva do Lar por Mês
+                </h3>
+                <p className="mt-0.5 font-mono text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
+                  {goal > 0
+                    ? `Atual: ${formatBRL(reserve)} · Meta: ${formatBRL(goal)}`
+                    : 'Saldo guardado em cada mês; clique no card da reserva para atualizar.'}
+                </p>
+              </div>
+            </div>
+            {goal > 0 && (
+              <span
+                className="rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold tabular-nums"
+                style={{
+                  borderColor: 'var(--accent-border-30)',
+                  backgroundColor: 'var(--accent-tint-10)',
+                  color: 'var(--accent-primary)',
+                }}
+              >
+                {pctGoal.toFixed(1)}% da meta
+              </span>
+            )}
+          </div>
+
+          <div className="h-52 min-w-0">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={data} margin={{ top: 14, right: 12, left: 0, bottom: 2 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-soft)" vertical={false} />
+                <XAxis
+                  dataKey="month"
+                  tick={{ fill: 'var(--ink-secondary)', fontSize: 10, fontFamily: 'JetBrains Mono' }}
+                  axisLine={{ stroke: 'var(--border-strong)' }}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fill: 'var(--ink-secondary)', fontSize: 10, fontFamily: 'JetBrains Mono' }}
+                  tickFormatter={(v) => fmtAxis(Number(v))}
+                  axisLine={false}
+                  tickLine={false}
+                  width={68}
+                  domain={goal > 0 ? [0, Math.max(goal * 1.08, reserve * 1.1)] : ['auto', 'auto']}
+                />
+                <Tooltip
+                  contentStyle={RETRO_TOOLTIP_STYLE}
+                  formatter={(value: number) => [formatBRL(value), 'Guardado']}
+                />
+                {goal > 0 && (
+                  <ReferenceLine
+                    y={goal}
+                    stroke="#16A34A"
+                    strokeDasharray="5 4"
+                    strokeWidth={1.6}
+                    label={{
+                      value: `Meta ${formatBRL(goal)}`,
+                      position: 'insideTopRight',
+                      fill: '#16A34A',
+                      fontSize: 10,
+                      fontFamily: 'JetBrains Mono',
+                    }}
+                  />
+                )}
+                <Bar
+                  dataKey="value"
+                  fill={accentColor}
+                  radius={[8, 8, 2, 2]}
+                  maxBarSize={54}
+                  isAnimationActive={!reduced}
+                  animationDuration={650}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+
+          <p className="font-mono text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+            {goal > 0 && reserve < goal
+              ? `Faltam ${formatBRL(goal - reserve)} para alcançar a meta da reserva.`
+              : 'O histórico guarda a última atualização de cada mês.'}
+          </p>
         </div>
       </SpotlightCard>
     );

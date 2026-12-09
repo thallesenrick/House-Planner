@@ -55,11 +55,10 @@ export function buildInstallmentForecast(plans: InstallmentPlan[], months = 6) {
     let total = 0;
     let count = 0;
     for (const p of plans) {
-      const remaining = p.totalInstallments - p.paidInstallments;
-      if (remaining > i) {
-        total += p.totalAmount / p.totalInstallments;
-        count += 1;
-      }
+      const month = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      const amount = installmentAmountForMonth(p, month);
+      if (amount > 0) { total += amount; count += 1; }
+
     }
     result.push({ month: label, total: Number(total.toFixed(2)), count });
   }
@@ -98,12 +97,20 @@ export function exportTransactionsCSV(transactions: Transaction[]) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `casa-os-planilha-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `mora-planilha-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }
 
 export const CATEGORY_COLORS: Record<Category, string> = {
+  Shopee: '#EE4D2D',
+  Shein: '#9333EA',
+  iFood: '#EA1D2C',
+  '99 Corridas': '#CA8A04',
+  '99 Food': '#D97706',
+  Uber: '#475569',
+  'Alimentação': '#f97316',
+  Outros: '#64748b',
   'Contas Fixas': '#2c5aa0',
   'Mercado & Dispensa': '#2b6e52',
   Eletrodomésticos: '#e05a2b',
@@ -126,3 +133,24 @@ export const ROOM_BADGE_COLORS: Record<Room, string> = {
   Varanda: '#2b6e52',
   Geral: '#575248',
 };
+
+/** Known statement amounts take priority over estimated equal installments. */
+export function installmentAmountForMonth(plan: InstallmentPlan, month: string): number {
+  const index = (value: string) => Number(value.slice(0,4)) * 12 + Number(value.slice(5,7));
+  const first = plan.invoiceEntries?.slice().sort((a,b) => a.month.localeCompare(b.month))[0];
+  const currentMonth = new Date().toLocaleDateString('sv-SE').slice(0,7);
+  const offset = first ? first.installment + index(month) - index(first.month) : plan.paidInstallments + 1 + index(month) - index(currentMonth);
+  if (month < plan.startDate.slice(0,7) || offset <= plan.paidInstallments || offset > plan.totalInstallments) return 0;
+  const entry = plan.invoiceEntries?.find(entry => entry.month === month);
+  return entry?.paid ? 0 : entry?.amount ?? plan.totalAmount / plan.totalInstallments;
+}
+
+export function remainingInstallmentAmount(plan: InstallmentPlan): number {
+  let cents = 0;
+  for (let number = plan.paidInstallments + 1; number <= plan.totalInstallments; number++) {
+    const known = plan.invoiceEntries?.find(entry => entry.installment === number);
+    if (known?.paid) continue;
+    cents += Math.round((known?.amount ?? plan.totalAmount / plan.totalInstallments) * 100);
+  }
+  return cents / 100;
+}

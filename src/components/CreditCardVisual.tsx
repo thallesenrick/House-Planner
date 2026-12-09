@@ -7,11 +7,13 @@ import {
   Trash2,
   Wifi,
 } from 'lucide-react';
-import { CardIssuer } from '../types';
+import { CardIssuer, CreditCard } from '../types';
+import { HealthCardVisual } from './HealthCardVisual';
+import { MeiCardVisual } from './MeiCardVisual';
 import { BankLogo, getIssuerMeta } from './BankLogo';
 import { formatBRL } from '../utils/format';
 
-export interface CreditCardSummary {
+export interface CreditCardSummary extends CreditCard {
   id: string;
   name: string;
   label: string;
@@ -94,6 +96,8 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
     return () => window.removeEventListener('mousedown', onOutside);
   }, [menuOpen]);
 
+  if (card.issuer === 'health') return <HealthCardVisual card={card} />;
+  if (card.issuer === 'mei') return <MeiCardVisual card={card} />;
   const issuerMeta = getIssuerMeta(card.issuer);
   const lightSurface = isLightHex(card.color);
   const fg = lightSurface ? '#111827' : '#FFFFFF';
@@ -169,7 +173,7 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
                 border: '1px solid rgba(255,255,255,0.2)',
               }}
             >
-              {card.paidThisMonth ? 'Paga ✓' : `Vence ${card.dueDay}`}
+              {card.paidThisMonth ? 'Pago' : `Vence dia ${card.dueDay}`}
             </span>
           )}
 

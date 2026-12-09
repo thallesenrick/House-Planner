@@ -89,6 +89,7 @@ function casaLocalDbPlugin(): Plugin {
 export default defineConfig({
   plugins: [react(), tailwindcss(), casaLocalDbPlugin()],
   server: {
+    host: true,
     watch: {
       ignored: ['**/data/**'],
     },

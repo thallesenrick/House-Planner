@@ -27,6 +27,8 @@ import { Modal } from './Modal';
 import { Furniture3DThumb, Model3DPicker } from './furniture3d';
 import { StoreBadge } from './StoreBadge';
 import { StoreSelect } from './StoreSelect';
+import { StatusBadge } from './StatusBadge';
+import { PRODUCT_STATUS_OPTIONS } from '../utils/status';
 
 interface ProductsViewProps {
   products: HomeProduct[];
@@ -65,13 +67,7 @@ const emptyProduct = (defaultMethod = 'PIX'): Omit<HomeProduct, 'id'> => ({
   model3dColors: undefined,
 });
 
-const STATUS_BADGE: Record<ProductStatus, { label: string; color: string }> = {
-  em_uso: { label: 'Em uso', color: '#2b6e52' },
-  em_entrega: { label: 'Em entrega', color: '#d4941e' },
-  manutencao: { label: 'Manutenção', color: '#e05a2b' },
-  guardado: { label: 'Guardado', color: '#2c5aa0' },
-  vendido: { label: 'Vendido', color: '#575248' },
-};
+// Product status badges are unified via StatusBadge & src/utils/status.ts
 
 export const ProductsView: React.FC<ProductsViewProps> = ({
   products,
@@ -350,11 +346,11 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               className="retro-input w-full rounded-xl px-3 py-2 text-xs"
             >
               <option value="all">Todos Status</option>
-              <option value="em_uso">Em uso</option>
-              <option value="em_entrega">Em entrega</option>
-              <option value="manutencao">Manutenção</option>
-              <option value="guardado">Guardado</option>
-              <option value="vendido">Vendido</option>
+              {PRODUCT_STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -382,7 +378,6 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((prod, idx) => {
             const warranty = getWarrantyInfo(prod.purchaseDate, prod.warrantyMonths);
-            const st = STATUS_BADGE[prod.status];
             return (
               <AnimatedListItem key={prod.id} index={idx}>
                 <SpotlightCard className="flex h-full flex-col justify-between p-5">
@@ -401,15 +396,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                         />
                         {prod.room}
                       </span>
-                      <span
-                        className="rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-white"
-                        style={{
-                          borderColor: 'var(--border-strong)',
-                          backgroundColor: st.color,
-                        }}
-                      >
-                        {st.label}
-                      </span>
+                      <StatusBadge status={prod.status} />
                     </div>
 
                     <div className="mt-3">
@@ -578,7 +565,6 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               <tbody className="divide-y" style={{ borderColor: 'var(--border-soft)' }}>
                 {filtered.map((prod) => {
                   const warranty = getWarrantyInfo(prod.purchaseDate, prod.warrantyMonths);
-                  const st = STATUS_BADGE[prod.status];
                   return (
                     <tr key={prod.id} className="hover:bg-black/[0.03] dark:hover:bg-white/[0.03]">
                       <td className="px-4 py-3">
@@ -627,12 +613,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                         {warranty.label}
                       </td>
                       <td className="px-4 py-3">
-                        <span
-                          className="rounded-md px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-white"
-                          style={{ backgroundColor: st.color }}
-                        >
-                          {st.label}
-                        </span>
+                        <StatusBadge status={prod.status} />
                       </td>
                       <td className="px-4 py-3 text-right font-mono font-bold tabular-nums">
                         {formatBRL(prod.pricePaid)}
@@ -818,11 +799,11 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
                 }
                 className="retro-input w-full rounded-xl px-3 py-2 text-xs"
               >
-                <option value="em_uso">Em uso</option>
-                <option value="em_entrega">Em entrega</option>
-                <option value="manutencao">Manutenção</option>
-                <option value="guardado">Guardado</option>
-                <option value="vendido">Vendido</option>
+                {PRODUCT_STATUS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
           </div>

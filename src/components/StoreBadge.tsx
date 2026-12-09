@@ -1,6 +1,7 @@
 import React from 'react';
 import { Store } from 'lucide-react';
 import { CustomStore } from '../types';
+import { BrandLogoMark, resolveBrandKey } from './BrandMark';
 
 export const BUILT_IN_STORES = [
   'Magalu',
@@ -241,36 +242,10 @@ export const StoreLogoIcon: React.FC<{
     );
   }
 
-  // Shopee
-  if (key.includes('shopee')) {
-    return (
-      <span
-        className={`inline-flex shrink-0 items-center justify-center border border-black/20 font-black text-white shadow-xs ${boxClass}`}
-        style={{ backgroundColor: '#EE4D2D' }}
-        title="Shopee"
-      >
-        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none">
-          <path
-            d="M8.5 8V6.8A3.5 3.5 0 0 1 15.5 6.8V8"
-            stroke="#FFFFFF"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-          <rect x="5" y="8" width="14" height="12" rx="2.2" stroke="#FFFFFF" strokeWidth="2" />
-          <text
-            x="12"
-            y="17"
-            textAnchor="middle"
-            fill="#FFFFFF"
-            fontSize="9.5"
-            fontWeight="800"
-            fontFamily="sans-serif"
-          >
-            S
-          </text>
-        </svg>
-      </span>
-    );
+  // iFood, Uber, Shopee, 99 (99 Corridas & 99 Food)
+  const brand = resolveBrandKey(store);
+  if (brand) {
+    return <BrandLogoMark brand={brand} size={size} />;
   }
 
   // Generic fallback badge

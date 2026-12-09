@@ -1,6 +1,8 @@
 import type { CasaState, Category, CreditCard, FloorPlanState } from '../types';
 
 export const CATEGORIES: Category[] = [
+  'Shopee', 'Shein', 'iFood', '99 Corridas', '99 Food',
+  'Uber', 'Alimentação', 'Outros',
   'Contas Fixas', 'Mercado & Dispensa', 'Eletrodomésticos', 'Móveis', 'Decoração',
   'Eletrônicos', 'Utensílios', 'Manutenção & Obra', 'Limpeza', 'Assinaturas Casa',
 ];

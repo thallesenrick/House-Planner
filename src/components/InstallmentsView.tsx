@@ -22,11 +22,12 @@ import {
 import { Category, CustomStore, InstallmentPlan, PaymentMethod, Room } from '../types';
 import { CATEGORIES } from '../data/seed';
 import { AnimatedListItem, BlurText, CountUp, SpotlightCard } from './reactbits';
-import { buildInstallmentForecast, formatBRL, getEndMonthLabel } from '../utils/format';
+import { remainingInstallmentAmount, installmentAmountForMonth, buildInstallmentForecast, formatBRL, getEndMonthLabel } from '../utils/format';
 import { Modal } from './Modal';
 import { Furniture3DThumb, Model3DPicker } from './furniture3d';
 import { StoreBadge } from './StoreBadge';
 import { StoreSelect } from './StoreSelect';
+import { StatusBadge } from './StatusBadge';
 
 interface InstallmentsViewProps {
   installments: InstallmentPlan[];
@@ -82,12 +83,12 @@ export const InstallmentsView: React.FC<InstallmentsViewProps> = ({
   const stats = useMemo(() => {
     const active = installments.filter((p) => p.paidInstallments < p.totalInstallments);
     const monthlyCommitment = active.reduce(
-      (acc, p) => acc + p.totalAmount / p.totalInstallments,
+      (acc, p) => acc + installmentAmountForMonth(p, new Date().toLocaleDateString('sv-SE').slice(0, 7)),
       0
     );
     const remainingDebt = active.reduce(
       (acc, p) =>
-        acc + (p.totalAmount / p.totalInstallments) * (p.totalInstallments - p.paidInstallments),
+        acc + remainingInstallmentAmount(p),
       0
     );
     const soonest = [...active].sort(
@@ -124,6 +125,7 @@ export const InstallmentsView: React.FC<InstallmentsViewProps> = ({
   const openEdit = (plan: InstallmentPlan) => {
     setEditingId(plan.id);
     setForm({
+      invoiceEntries: plan.invoiceEntries,
       title: plan.title,
       brand: plan.brand,
       store: plan.store,
@@ -361,7 +363,7 @@ export const InstallmentsView: React.FC<InstallmentsViewProps> = ({
       ) : (
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {filtered.map((plan, idx) => {
-          const perMonth = plan.totalAmount / plan.totalInstallments;
+          const perMonth = plan.invoiceEntries?.find(entry => entry.installment === plan.paidInstallments + 1)?.amount ?? plan.totalAmount / plan.totalInstallments;
           const remaining = plan.totalInstallments - plan.paidInstallments;
           const remainingVal = perMonth * remaining;
           const isCompleted = remaining <= 0;
@@ -384,18 +386,10 @@ export const InstallmentsView: React.FC<InstallmentsViewProps> = ({
                       />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className="rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold uppercase"
-                            style={{
-                              borderColor: 'var(--border-strong)',
-                              backgroundColor: isCompleted
-                                ? 'var(--accent-green)'
-                                : 'var(--bg-surface-alt)',
-                              color: isCompleted ? '#fff' : 'var(--ink-primary)',
-                            }}
-                          >
-                            {isCompleted ? 'QUITADO' : `${plan.paidInstallments}/${plan.totalInstallments} PAGAS`}
-                          </span>
+                          <StatusBadge
+                            status={isCompleted ? 'quitado' : 'em_pagamento'}
+                            label={isCompleted ? undefined : `${plan.paidInstallments}/${plan.totalInstallments} pagas`}
+                          />
                           <span className="font-mono text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
                             {plan.card} · Dia {plan.dueDay}
                           </span>

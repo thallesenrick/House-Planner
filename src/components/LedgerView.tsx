@@ -1,4 +1,7 @@
 import { CurrencyInput } from './CurrencyInput';
+import { CategoryBadge } from './CategoryBadge';
+import { StatusBadge } from './StatusBadge';
+import { TRANSACTION_STATUS_OPTIONS } from '../utils/status';
 import React, { useMemo, useState } from 'react';
 import {
   ArrowDownRight,
@@ -62,6 +65,8 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
   externalModalOpen,
   onExternalModalClose,
 }) => {
+  const [invoiceFilter, setInvoiceFilter] = useState<string>(new Date().toLocaleDateString('sv-SE').slice(0,7));
+  const invoiceMonths = [...new Set(transactions.map(tx => tx.invoiceMonth).filter((month): month is string => Boolean(month)))].sort();
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'expense' | 'income'>('all');
   const [roomFilter, setRoomFilter] = useState<string>('all');
@@ -90,6 +95,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
   const openEdit = (tx: Transaction) => {
     setEditingId(tx.id);
     setForm({
+      invoiceMonth: tx.invoiceMonth,
       date: tx.date,
       title: tx.title,
       type: tx.type,
@@ -111,6 +117,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
   const filtered = useMemo(() => {
     return [...transactions]
       .filter((t) => {
+        if (invoiceFilter !== 'all' && (t.invoiceMonth ?? t.date.slice(0,7)) !== invoiceFilter) return false;
         if (typeFilter !== 'all' && t.type !== typeFilter) return false;
         if (roomFilter !== 'all' && t.room !== roomFilter) return false;
         if (categoryFilter !== 'all' && t.category !== categoryFilter) return false;
@@ -123,7 +130,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
         return true;
       })
       .sort((a, b) => b.date.localeCompare(a.date));
-  }, [transactions, search, typeFilter, roomFilter, categoryFilter, statusFilter]);
+  }, [transactions, search, typeFilter, roomFilter, categoryFilter, statusFilter, invoiceFilter]);
 
   const summary = useMemo(() => {
     const expenses = filtered
@@ -190,6 +197,14 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-3">
+        <label htmlFor="invoice-month" className="text-xs font-semibold">Mês da fatura</label>
+        <select id="invoice-month" className="retro-input rounded-xl px-3 py-2 text-sm" value={invoiceFilter} onChange={event => setInvoiceFilter(event.target.value)}>
+          <option value="all">Todas as faturas</option>
+          {[...new Set([...invoiceMonths, invoiceFilter === 'all' ? '' : invoiceFilter])].filter(Boolean).sort().map(month => <option key={month} value={month}>{month.slice(5,7) + '/' + month.slice(0,4)}</option>)}
+        </select>
+        <span className="text-xs" style={{color:'var(--ink-muted)'}}>Agrupado pelo vencimento da fatura; cada compra preserva sua data original.</span>
+      </div>
       {/* Summary Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <SpotlightCard className="p-4">
@@ -227,6 +242,20 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
             Clique no status na linha para alternar
           </span>
         </SpotlightCard>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {(['Uber', 'Alimentação'] as const).map(category => {
+          const expenses = transactions.filter(tx => tx.type === 'expense' && tx.category === category && !tx.installmentRef && (invoiceFilter === 'all' || (tx.invoiceMonth ?? tx.date.slice(0,7)) === invoiceFilter));
+          const total = expenses.reduce((sum, tx) => sum + tx.amount, 0);
+          return <SpotlightCard key={category} className="p-4">
+            <button type="button" onClick={() => setCategoryFilter(category)} className="w-full cursor-pointer text-left" aria-label={'Filtrar gastos de ' + category}>
+              <span className="font-mono text-[11px] uppercase" style={{color:'var(--ink-secondary)'}}>{category} · gasto na seleção</span>
+              <div className="mt-1 font-mono text-2xl font-bold"><CountUp to={total} currency /></div>
+              <span className="font-mono text-[11px]" style={{color:'var(--ink-muted)'}}>{expenses.length} compras sem parcelamento · inclui faturas pendentes</span>
+            </button>
+          </SpotlightCard>;
+        })}
       </div>
 
       {/* Filter Bar */}
@@ -295,9 +324,11 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
               className="retro-input w-full rounded-xl px-3 py-2 text-xs"
             >
               <option value="all">Todos Status</option>
-              <option value="pago">Pago</option>
-              <option value="pendente">Pendente</option>
-              <option value="agendado">Agendado</option>
+              {TRANSACTION_STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -388,29 +419,17 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3" style={{ color: 'var(--ink-secondary)' }}>
-                      {tx.category}
+                      <CategoryBadge category={tx.category} />
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px]">
                       {tx.paymentMethod}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
-                      <button
-                        type="button"
+                      <StatusBadge
+                        status={tx.status}
                         onClick={() => cycleStatus(tx)}
                         title="Clique para alternar status"
-                        className="cursor-pointer rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold uppercase transition-opacity hover:opacity-80"
-                        style={{
-                          borderColor: 'var(--border-strong)',
-                          backgroundColor:
-                            tx.status === 'pago'
-                              ? 'rgba(43, 110, 82, 0.16)'
-                              : tx.status === 'pendente'
-                              ? 'rgba(224, 90, 43, 0.16)'
-                              : 'rgba(44, 90, 160, 0.16)',
-                        }}
-                      >
-                        {tx.status}
-                      </button>
+                      />
                     </td>
                     <td
                       className="whitespace-nowrap px-4 py-3 text-right font-mono text-[13px] font-bold tabular-nums"
@@ -580,9 +599,11 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
                 }
                 className="retro-input w-full rounded-xl px-3 py-2 text-xs"
               >
-                <option value="pago">Pago</option>
-                <option value="pendente">Pendente</option>
-                <option value="agendado">Agendado</option>
+                {TRANSACTION_STATUS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
             <div>

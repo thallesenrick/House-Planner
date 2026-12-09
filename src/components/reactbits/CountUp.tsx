@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { useMotionValue, useSpring } from 'framer-motion';
+import { animate, useMotionValue, useReducedMotion } from 'framer-motion';
+import { usePrivacy } from '../../contexts/PrivacyContext';
 
 interface CountUpProps {
   to: number;
@@ -15,7 +16,7 @@ interface CountUpProps {
 export const CountUp: React.FC<CountUpProps> = ({
   to,
   from = 0,
-  duration = 0.9,
+  duration = 0.45,
   prefix = '',
   suffix = '',
   decimals = 2,
@@ -25,11 +26,13 @@ export const CountUp: React.FC<CountUpProps> = ({
   const ref = useRef<HTMLSpanElement>(null);
   const motionValue = useMotionValue(from);
 
-  const damping = 22 + 30 * (1 / Math.max(duration, 0.2));
-  const stiffness = 110 * (1 / Math.max(duration, 0.2));
-  const springValue = useSpring(motionValue, { damping, stiffness });
+  const reducedMotion = useReducedMotion();
+  const { hideValues } = usePrivacy();
 
   const formatNumber = (val: number) => {
+    if (currency && hideValues) {
+      return 'R$ •••••';
+    }
     if (currency) {
       return new Intl.NumberFormat('pt-BR', {
         style: 'currency',
@@ -48,23 +51,23 @@ export const CountUp: React.FC<CountUpProps> = ({
     if (ref.current) {
       ref.current.textContent = formatNumber(from);
     }
-    const timer = setTimeout(() => {
-      motionValue.set(to);
-    }, 60);
-    return () => clearTimeout(timer);
-  }, [to, from, motionValue]);
+    const controls = animate(motionValue, to, {
+      duration: reducedMotion ? 0 : duration,
+      ease: 'easeOut',
+    });
+    return () => controls.stop();
+  }, [to, from, motionValue, duration, reducedMotion]);
 
   useEffect(() => {
-    const unsubscribe = springValue.on('change', (latest) => {
-      if (ref.current) {
-        ref.current.textContent = formatNumber(latest);
-      }
-    });
-    return () => unsubscribe();
-  }, [springValue, currency, decimals, prefix, suffix]);
+    const update = (value: number) => {
+      if (ref.current) ref.current.textContent = formatNumber(value);
+    };
+    update(motionValue.get());
+    return motionValue.on('change', update);
+  }, [motionValue, currency, decimals, prefix, suffix, hideValues]);
 
   return (
-    <span ref={ref} className={`tabular-nums ${className}`}>
+    <span ref={ref} className={'tabular-nums ' + className}>
       {formatNumber(to)}
     </span>
   );

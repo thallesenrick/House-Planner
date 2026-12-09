@@ -9,8 +9,13 @@ import {
   WishlistItem,
   HomeProduct,
   BudgetSettings,
+  HouseAccount,
+  HouseBill,
 } from '../types';
 import { DEFAULT_FLOOR_PLAN, INITIAL_STATE } from '../data/seed';
+import { addManualCardEntry, detectCategory, importStatement, setStatementPaid, type ManualCardEntry } from '../utils/statements';
+import type { StatementLine } from '../types';
+import { initializeEntities, ensureRecurringCharges, saveHouseAccount, saveHouseBill, setHouseBillPaid } from '../utils/houseBills';
 import {
   readFromIndexedDB,
   readFromLocalFileDB,
@@ -22,9 +27,32 @@ const STORAGE_KEY = 'casa_os_ledger_v2';
 
 export type SyncStatus = 'saving' | 'saved_db' | 'saved_browser';
 
+function buildProductFromWishlist(wish: WishlistItem): HomeProduct {
+  return {
+    id: `prod-from-${wish.id}`,
+    name: wish.title,
+    brand: wish.brand || wish.store || '—',
+    model: wish.code || 'Padrão',
+    store: wish.store || '',
+    productUrl: wish.productUrl || '',
+    category: wish.category,
+    room: wish.room,
+    pricePaid: wish.targetPrice ?? wish.estimatedPrice,
+    purchaseDate: wish.createdAt || new Date().toISOString().slice(0, 10),
+    warrantyMonths: 12,
+    paymentMethod: 'PIX',
+    installments: 1,
+    status: 'em_uso',
+    rating: 5,
+    notes: wish.notes,
+    model3d: wish.model3d,
+    model3dColors: wish.model3dColors,
+  };
+}
+
 function hydrateAndMigrate(parsed: CasaState | null): CasaState {
   if (!parsed || !Array.isArray(parsed.transactions) || !parsed.settings) {
-    return INITIAL_STATE;
+    return initializeEntities(INITIAL_STATE);
   }
 
   const seedModelById = new Map(INITIAL_STATE.wishlist.map((w) => [w.id, w.model3d]));
@@ -61,10 +89,65 @@ function hydrateAndMigrate(parsed: CasaState | null): CasaState {
 
   // One-time migration to the new default green (#16A34A) from the 8-color palette
   const needsPaletteV2Migration = !parsed.settings.paletteV2Applied;
+  const needsBrandCategoriesMigration = !parsed.settings.brandCategoriesV1Applied;
 
-  return {
+  const BRAND_CATEGORIES = new Set(['Shopee', 'Shein', 'iFood', '99 Corridas', '99 Food']);
+  const upgradeBrandCategory = <T extends { title: string; store?: string; category: CasaState['transactions'][number]['category'] }>(
+    item: T
+  ): T => {
+    if ((item.category as string) === '99 Ride') {
+      return { ...item, category: '99 Corridas' };
+    }
+    if (!needsBrandCategoriesMigration) return item;
+    if (item.category !== 'Outros' && item.category !== 'Alimentação' && item.category !== 'Uber') {
+      return item;
+    }
+    const detected = detectCategory(`${item.title} ${item.store ?? ''}`);
+    return BRAND_CATEGORIES.has(detected) ? { ...item, category: detected } : item;
+  };
+
+  const migratedTransactions = parsed.transactions.map(upgradeBrandCategory);
+  const migratedInstallments = (parsed.installments || []).map(upgradeBrandCategory);
+  const migratedStatements = parsed.statements
+    ? parsed.statements.map((st) => ({
+        ...st,
+        lines: st.lines.map((line) =>
+          line.kind === 'payment' ? line : upgradeBrandCategory(line)
+        ),
+      }))
+    : parsed.statements;
+
+  // One-time sync of wishlist items already marked 'comprado' into products inventory
+  const needsPurchasedSync = !parsed.settings.purchasedSyncV1Applied;
+  const existingProducts = parsed.products || [];
+  const syncedProducts = [...existingProducts];
+  if (needsPurchasedSync) {
+    const existingNames = new Set(
+      existingProducts.map((p) => p.name.trim().toLowerCase())
+    );
+    const existingIds = new Set(existingProducts.map((p) => p.id));
+    for (const wish of hydratedWishlist) {
+      if (wish.status !== 'comprado') continue;
+      const derivedId = `prod-from-${wish.id}`;
+      if (
+        existingIds.has(derivedId) ||
+        existingNames.has(wish.title.trim().toLowerCase())
+      ) {
+        continue;
+      }
+      syncedProducts.unshift(buildProductFromWishlist(wish));
+      existingIds.add(derivedId);
+      existingNames.add(wish.title.trim().toLowerCase());
+    }
+  }
+
+  return initializeEntities({
     ...parsed,
-    rooms: [...new Set([...(parsed.rooms || []), ...parsed.transactions.map(item => item.room), ...(parsed.installments || []).map(item => item.room), ...(parsed.wishlist || []).map(item => item.room), ...(parsed.products || []).map(item => item.room)].filter(Boolean))],
+    transactions: migratedTransactions,
+    installments: migratedInstallments,
+    statements: migratedStatements,
+    products: syncedProducts,
+    rooms: [...new Set([...(parsed.rooms || []), ...migratedTransactions.map(item => item.room), ...migratedInstallments.map(item => item.room), ...(parsed.wishlist || []).map(item => item.room), ...syncedProducts.map(item => item.room)].filter(Boolean))],
     cards: hydratedCards,
     settings: {
       ...INITIAL_STATE.settings,
@@ -74,19 +157,21 @@ function hydrateAndMigrate(parsed: CasaState | null): CasaState {
         : parsed.settings.accentColor || '#16A34A',
       brandGreenApplied: true,
       paletteV2Applied: true,
+      brandCategoriesV1Applied: true,
+      purchasedSyncV1Applied: true,
     },
     wishlist: hydratedWishlist,
     floorPlan: !savedPlan || isOldGenericPlaceholder ? DEFAULT_FLOOR_PLAN : savedPlan,
-  };
+  });
 }
 
 const loadInitialState = (): CasaState => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_STATE;
+    if (!raw) return initializeEntities(INITIAL_STATE);
     return hydrateAndMigrate(JSON.parse(raw) as CasaState);
   } catch {
-    return INITIAL_STATE;
+    return initializeEntities(INITIAL_STATE);
   }
 };
 
@@ -177,10 +262,47 @@ export function useCasaStore() {
   }, []);
 
   // Settings
+  useEffect(() => {
+    const refreshRecurring = () => setState(previous => {
+      const month = new Date().toLocaleDateString('sv-SE').slice(0, 7);
+      const missing = previous.cards.some(card => (card.monthlyFee ?? 0) > 0 && (card.billingStartMonth ?? month) <= month && !previous.transactions.some(tx => tx.id === `recurring:${card.id}:${month}` || (tx.paymentMethod === card.name && (tx.invoiceMonth ?? tx.date.slice(0, 7)) === month && tx.notes?.includes('[mensalidade-recorrente]'))));
+      return missing ? ensureRecurringCharges(previous) : previous;
+    });
+    window.addEventListener('focus', refreshRecurring);
+    const timer = window.setInterval(refreshRecurring, 60_000);
+    return () => { window.removeEventListener('focus', refreshRecurring); window.clearInterval(timer); };
+  }, []);
+
+  const updateHouseAccount = useCallback((account: HouseAccount) => {
+    const next = saveHouseAccount(latestStateRef.current, account);
+    latestStateRef.current = next; setState(next);
+  }, []);
+  const upsertHouseBill = useCallback((bill: Omit<HouseBill, 'id'> & { id?: string }) => {
+    const next = saveHouseBill(latestStateRef.current, bill);
+    latestStateRef.current = next; setState(next);
+  }, []);
+  const markHouseBillPaid = useCallback((id: string, paid: boolean) => {
+    setState(previous => setHouseBillPaid(previous, id, paid));
+  }, []);
+  const addCardEntry = useCallback((cardId: string, month: string, entry: ManualCardEntry) => {
+    const next = addManualCardEntry(latestStateRef.current, cardId, month, entry);
+    latestStateRef.current = next;
+    setState(next);
+  }, []);
+  const importCardStatement = useCallback((cardId: string, month: string, lines: StatementLine[], sourceFile: string, mode: 'new' | 'sync') => {
+    const next = importStatement(latestStateRef.current, cardId, month, lines, sourceFile, mode);
+    latestStateRef.current = next;
+    setState(next);
+  }, []);
+
+  const markStatementPaid = useCallback((cardId: string, month: string, paid: boolean) => {
+    setState(prev => setStatementPaid(prev, cardId, month, paid));
+  }, []);
+
   const updateSettings = useCallback((patch: Partial<BudgetSettings>) => {
     setState((prev) => ({
       ...prev,
-      settings: { ...prev.settings, ...patch },
+      settings: { ...prev.settings, ...patch, ...(patch.emergencyReserve !== undefined ? { reserveHistory: { ...prev.settings.reserveHistory, [new Date().toLocaleDateString('sv-SE').slice(0, 7)]: patch.emergencyReserve } } : {}) },
     }));
   }, []);
 
@@ -194,7 +316,7 @@ export function useCasaStore() {
       name: card.name.trim() || cleanLabel,
       paidThisMonth: false,
     };
-    setState((prev) => ({
+    setState((prev) => ensureRecurringCharges({
       ...prev,
       cards: [...prev.cards, newCard],
     }));
@@ -207,7 +329,7 @@ export function useCasaStore() {
       const nextName = patch.name?.trim() || patch.label?.trim();
       const renamed = existing && nextName && existing.name !== nextName;
 
-      return {
+      return ensureRecurringCharges({
         ...prev,
         cards: prev.cards.map((c) =>
           c.id === id
@@ -229,7 +351,10 @@ export function useCasaStore() {
               p.card === existing.name ? { ...p, card: nextName } : p
             )
           : prev.installments,
-      };
+        cardStatementPayments: renamed
+          ? prev.cardStatementPayments?.map(payment => payment.card === existing.name ? { ...payment, card: nextName } : payment)
+          : prev.cardStatementPayments,
+      });
     });
   }, []);
 
@@ -347,10 +472,32 @@ export function useCasaStore() {
   }, []);
 
   const updateWishlistItem = useCallback((id: string, patch: Partial<WishlistItem>) => {
-    setState((prev) => ({
-      ...prev,
-      wishlist: prev.wishlist.map((w) => (w.id === id ? { ...w, ...patch } : w)),
-    }));
+    setState((prev) => {
+      const current = prev.wishlist.find((w) => w.id === id);
+      const updated = current ? { ...current, ...patch } : null;
+      const nextProducts = [...prev.products];
+      if (
+        current &&
+        updated &&
+        current.status !== 'comprado' &&
+        updated.status === 'comprado'
+      ) {
+        const derivedId = `prod-from-${updated.id}`;
+        const exists = nextProducts.some(
+          (p) =>
+            p.id === derivedId ||
+            p.name.trim().toLowerCase() === updated.title.trim().toLowerCase()
+        );
+        if (!exists) {
+          nextProducts.unshift(buildProductFromWishlist(updated));
+        }
+      }
+      return {
+        ...prev,
+        wishlist: prev.wishlist.map((w) => (w.id === id ? { ...w, ...patch } : w)),
+        products: nextProducts,
+      };
+    });
   }, []);
 
   const deleteWishlistItem = useCallback((id: string) => {
@@ -604,12 +751,18 @@ export function useCasaStore() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `casa-os-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `mora-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }, [state]);
 
   return {
+    updateHouseAccount,
+    upsertHouseBill,
+    markHouseBillPaid,
+    addCardEntry,
+    importCardStatement,
+    markStatementPaid,
     state,
     syncStatus,
     lastSavedAt,

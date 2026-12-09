@@ -1,4 +1,4 @@
-# CASA.OS — House Planner & Inventário Doméstico
+# MORA — Gestor Completo de Casa & Inventário Doméstico
 
 Aplicação web em **React 19 + TypeScript + Tailwind CSS v4 + Three.js + Recharts + Framer Motion** com estética **Liquid Glass / Glassmorphism** (modos **Glass Claro** e **Glass Escuro** + cor de destaque dinâmica) para controle completo das finanças, cartões, parcelamentos, wishlist 3D e inventário de produtos da casa.
 

@@ -6,6 +6,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   Box,
+  Calendar,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -17,6 +18,7 @@ import {
   Play,
   Plus,
   Rotate3d,
+  ShieldCheck,
   ShoppingBag,
   SlidersHorizontal,
   Tag,
@@ -42,11 +44,13 @@ import {
   SpotlightCard,
 } from './reactbits';
 import {
+  installmentAmountForMonth,
+  remainingInstallmentAmount,
   CATEGORY_COLORS,
-  formatBRL,
   formatDateBR,
   ROOM_BADGE_COLORS,
 } from '../utils/format';
+import { usePrivacy } from '../contexts/PrivacyContext';
 import { Modal } from './Modal';
 import {
   ColorLayersPanel,
@@ -57,15 +61,33 @@ import {
 import { StoreBadge } from './StoreBadge';
 import { StoreSelect } from './StoreSelect';
 import {
+  ReserveChartCard,
   CategoryDonutCard,
   OrganicLineCard,
   StoreBarCard,
 } from './DashboardCharts';
+import {
+  CardsAndDueRadar,
+  SmartInsightsStrip,
+  SpendingBehaviorRow,
+} from './DashboardInsights';
+import {
+  HouseBillsChartCard,
+  SpendByCardChartCard,
+  TopCategoriesChartCard,
+} from './DashboardHomeCharts';
+import {
+  computeMonthSummary,
+  formatMonthLabel,
+  getAvailableMonths,
+  getDefaultDashboardMonth,
+} from '../utils/dashboardMetrics';
 import { HeroRoom3D } from './HeroRoom3D';
 import { BANK_ISSUERS, BankLogo } from './BankLogo';
 import { CreditCardSummary, CreditCardVisual } from './CreditCardVisual';
 
 interface DashboardViewProps {
+  section?: 'dashboard' | 'cards' | 'history';
   state: CasaState;
   onSaveRoom: (name: string, previous?: string) => void;
   accentColor: string;
@@ -108,6 +130,7 @@ const emptyInvoicePurchaseForm = () => ({
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   state,
+  section = 'dashboard',
   onSaveRoom,
   accentColor,
   onNavigate,
@@ -125,6 +148,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onAddStore,
 }) => {
   const reducedMotion = useReducedMotion();
+  const { fmt: formatBRL } = usePrivacy();
   const [budgetModalOpen, setBudgetModalOpen] = useState(false);
   const [houseName, setHouseName] = useState(state.settings.houseName);
   const [monthlyHomeBudget, setMonthlyHomeBudget] = useState(
@@ -134,6 +158,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     state.settings.emergencyReserve
   );
 
+  const [reserveGoal, setReserveGoal] = useState(state.settings.reserveGoal ?? 0);
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [editingCardId, setEditingCardId] = useState<string | null>(null);
   const [cardForm, setCardForm] = useState(emptyCardForm());
@@ -162,15 +187,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     progress: 0.25,
   });
 
-  const VITRINE_FILTERS = [
-    'Todos',
-    'Cozinha',
-    'Sala',
-    'Quarto',
-    'Escritório',
-    'Decoração',
-    'Lavanderia',
-  ] as const;
+  const VITRINE_FILTERS = useMemo(() => {
+    const rooms = state.rooms.length > 0 ? state.rooms : ['Cozinha', 'Sala de Estar', 'Quarto'];
+    return [...new Set(['Todos', ...rooms, 'Decoração'])];
+  }, [state.rooms]);
 
   const filteredVitrineItems = useMemo(() => {
     const active = state.wishlist.filter((w) => w.status !== 'comprado');
@@ -308,13 +328,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     el.scrollBy({ left: direction * step, behavior: 'smooth' });
   };
 
-  const activeMonth = useMemo(() => {
-    const dates = state.transactions.map((t) => t.date.slice(0, 7)).sort().reverse();
-    return dates[0] || new Date().toISOString().slice(0, 7);
-  }, [state.transactions]);
+  const availableMonths = useMemo(() => getAvailableMonths(state), [state]);
+  const [selectedMonth, setSelectedMonth] = useState<string>(() =>
+    getDefaultDashboardMonth(state)
+  );
+  const activeMonth = availableMonths.includes(selectedMonth)
+    ? selectedMonth
+    : getDefaultDashboardMonth(state);
+
+  const monthIdx = availableMonths.indexOf(activeMonth);
+  const canPrevMonth = monthIdx >= 0 && monthIdx < availableMonths.length - 1;
+  const canNextMonth = monthIdx > 0;
+
+  const monthSummary = useMemo(
+    () => computeMonthSummary(state, activeMonth),
+    [state, activeMonth]
+  );
+
+  const [roomViewMode, setRoomViewMode] = useState<'auto' | 'wishlist' | 'spending'>('auto');
 
   const metrics = useMemo(() => {
-    const monthTxs = state.transactions.filter((t) => t.date.startsWith(activeMonth));
+    const monthTxs = state.transactions.filter((t) => (t.invoiceMonth ?? t.date.slice(0, 7)) === activeMonth);
     const monthExpenses = monthTxs
       .filter((t) => t.type === 'expense')
       .reduce((acc, t) => acc + t.amount, 0);
@@ -323,22 +357,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       .reduce((acc, t) => acc + t.amount, 0);
 
     const activePlans = state.installments.filter(
-      (p) => p.paidInstallments < p.totalInstallments
+      (p) => installmentAmountForMonth(p, activeMonth) > 0
     );
     const monthlyInstallmentsTotal = activePlans.reduce(
-      (acc, p) => acc + p.totalAmount / p.totalInstallments,
+      (acc, p) => acc + installmentAmountForMonth(p, activeMonth),
       0
     );
-    const remainingInstallmentsTotal = activePlans.reduce(
+    const remainingInstallmentsTotal = state.installments.reduce(
       (acc, p) =>
-        acc + (p.totalAmount / p.totalInstallments) * (p.totalInstallments - p.paidInstallments),
+        acc + remainingInstallmentAmount(p),
       0
     );
 
     const cardInvoices = state.cards.map((card) => {
       const cardInstallments = activePlans
         .filter((p) => p.card === card.name)
-        .reduce((acc, p) => acc + p.totalAmount / p.totalInstallments, 0);
+        .reduce((acc, p) => acc + installmentAmountForMonth(p, activeMonth), 0);
       const cardDirectMonthTxs = monthTxs
         .filter(
           (t) =>
@@ -389,7 +423,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           catMap[t.category] = (catMap[t.category] || 0) + t.amount;
         });
       activePlans.forEach((p) => {
-        catMap[p.category] = (catMap[p.category] || 0) + p.totalAmount / p.totalInstallments;
+        catMap[p.category] = (catMap[p.category] || 0) + installmentAmountForMonth(p, activeMonth);
       });
     } else {
       activeWish.forEach((w) => {
@@ -405,37 +439,59 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       .sort((a, b) => b.value - a.value)
       .slice(0, 6);
 
-    // Group records using the rooms created by the user.
-    const roomMap: Record<string, { value: number; count: number }> = {};
+    // Compute BOTH planned wishlist per room AND real monthly spending per room
+    const spendRoomMap: Record<string, { value: number; pix: number; count: number }> = {};
+    const wishRoomMap: Record<string, { value: number; pix: number; count: number }> = {};
     state.rooms.forEach((r) => {
-      roomMap[r] = { value: 0, count: 0 };
+      spendRoomMap[r] = { value: 0, pix: 0, count: 0 };
+      wishRoomMap[r] = { value: 0, pix: 0, count: 0 };
     });
 
-    if (hasRealSpending) {
-      monthTxs
-        .filter((t) => t.type === 'expense')
-        .forEach((t) => {
-          (roomMap[t.room] ??= { value: 0, count: 0 }).value += t.amount;
-          roomMap[t.room].count += 1;
-        });
-      activePlans.forEach((p) => {
-        (roomMap[p.room] ??= { value: 0, count: 0 }).value += p.totalAmount / p.totalInstallments;
-        roomMap[p.room].count += 1;
+    monthTxs
+      .filter((t) => t.type === 'expense' && t.room)
+      .forEach((t) => {
+        const bucket = (spendRoomMap[t.room] ??= { value: 0, pix: 0, count: 0 });
+        bucket.value += t.amount;
+        bucket.count += 1;
       });
-    } else {
-      activeWish.forEach((w) => {
-        (roomMap[w.room] ??= { value: 0, count: 0 }).value += w.estimatedPrice;
-        roomMap[w.room].count += 1;
+    activePlans
+      .filter((p) => p.room)
+      .forEach((p) => {
+        const bucket = (spendRoomMap[p.room] ??= { value: 0, pix: 0, count: 0 });
+        bucket.value += installmentAmountForMonth(p, activeMonth);
+        bucket.count += 1;
       });
-    }
 
-    const roomData = state.rooms.map((room) => ({
-      room,
-      value: Number(roomMap[room].value.toFixed(2)),
-      count: roomMap[room].count,
-      color: ROOM_BADGE_COLORS[room] || '#575248',
-    })).sort((a, b) => b.value - a.value);
+    activeWish.forEach((w) => {
+      if (!w.room) return;
+      const bucket = (wishRoomMap[w.room] ??= { value: 0, pix: 0, count: 0 });
+      bucket.value += w.estimatedPrice;
+      bucket.pix += w.targetPrice ?? w.estimatedPrice;
+      bucket.count += 1;
+    });
 
+    const spendingRoomData = state.rooms
+      .map((room) => ({
+        room,
+        value: Number((spendRoomMap[room]?.value ?? 0).toFixed(2)),
+        pix: 0,
+        count: spendRoomMap[room]?.count ?? 0,
+        color: ROOM_BADGE_COLORS[room] || '#575248',
+      }))
+      .sort((a, b) => b.value - a.value);
+
+    const wishlistRoomData = state.rooms
+      .map((room) => ({
+        room,
+        value: Number((wishRoomMap[room]?.value ?? 0).toFixed(2)),
+        pix: Number((wishRoomMap[room]?.pix ?? 0).toFixed(2)),
+        count: wishRoomMap[room]?.count ?? 0,
+        color: ROOM_BADGE_COLORS[room] || '#575248',
+      }))
+      .sort((a, b) => b.value - a.value);
+
+    const hasRoomSpending = spendingRoomData.some((r) => r.count > 0);
+    const roomData = hasRoomSpending ? spendingRoomData : wishlistRoomData;
     const maxRoomValue = Math.max(...roomData.map((r) => r.value), 1);
 
     return {
@@ -455,8 +511,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       activeWishCount: activeWish.length,
       wishlistHighCount,
       hasRealSpending,
+      hasRoomSpending,
       categoryData,
       roomData,
+      spendingRoomData,
+      wishlistRoomData,
       maxRoomValue,
     };
   }, [state, activeMonth]);
@@ -520,6 +579,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       houseName: houseName.trim() || state.settings.houseName,
       monthlyHomeBudget: monthlyHomeBudget,
       emergencyReserve: emergencyReserve,
+      reserveGoal,
     });
     setBudgetModalOpen(false);
   };
@@ -623,253 +683,586 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setPurchaseForm(emptyInvoicePurchaseForm());
   };
 
+  const cardsPanel = (<>        <SpotlightCard interactive={false} className="h-full p-5">
+          <div className="flex h-full flex-col justify-between">
+            <div className="mb-4 flex items-start gap-2.5">
+              <span
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
+                style={{
+                  borderColor: 'var(--accent-border-30)',
+                  backgroundColor: 'var(--accent-tint-15)',
+                  color: 'var(--accent-primary)',
+                }}
+              >
+                <CreditCardIcon className="h-4 w-4" />
+              </span>
+              <div>
+                <h2 className="font-display text-base font-bold tracking-tight">
+                  Faturas & Cartões da Casa
+                </h2>
+                <p className="font-mono text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
+                  Cadastre apenas os cartões que você realmente usa para acompanhar faturas e limites automaticamente.
+                </p>
+              </div>
+            </div>
+
+            {metrics.cardInvoices.length === 0 ? (
+              <div
+                className="flex flex-1 flex-col items-center justify-center rounded-xl border-[1.5px] border-dashed px-5 py-6 text-center"
+                style={{
+                  borderColor: 'var(--accent-border-30)',
+                  backgroundColor: 'var(--accent-tint-10)',
+                }}
+              >
+                <CreditCardIcon
+                  className="mb-2 h-6 w-6 opacity-65"
+                  style={{ color: 'var(--accent-primary)' }}
+                />
+                <p className="font-display text-sm font-bold">Nenhum cartão cadastrado ainda</p>
+                <p className="mt-1 max-w-xs font-mono text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
+                  Adicione seu cartão Nubank ou Banco do Brasil para acompanhar faturas e limites.
+                </p>
+                <button
+                  type="button"
+                  onClick={openNewCardModal}
+                  className="retro-btn mt-3 inline-flex items-center gap-1.5 rounded-full px-4 py-2 font-mono text-xs font-bold"
+                  style={{
+                    backgroundColor: 'var(--accent-tint-15)',
+                    color: 'var(--accent-primary)',
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Cadastrar Cartão
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-1 flex-col justify-between gap-3">
+                <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
+                  {activeCard && (
+                    <div className="w-full max-w-[300px] shrink-0">
+                      <CreditCardVisual
+                        card={activeCard}
+                        onAddPurchase={(c) => {
+                          setPurchaseForm(emptyInvoicePurchaseForm());
+                          setPurchaseCard(c);
+                        }}
+                        onEdit={openEditCardModal}
+                        onDelete={(c) => {
+                          if (window.confirm(`Remover o cartão "${c.label}"?`)) {
+                            onDeleteCard(c.id);
+                          }
+                        }}
+                        onTogglePaid={onToggleCardPaid}
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex flex-1 flex-col items-center justify-center gap-2.5 sm:items-start">
+                    <button
+                      type="button"
+                      onClick={openNewCardModal}
+                      className="retro-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 font-mono text-xs font-bold"
+                      style={{
+                        backgroundColor: 'var(--accent-tint-15)',
+                        color: 'var(--accent-primary)',
+                      }}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Cadastrar Cartão
+                    </button>
+                    <p className="text-center font-mono text-[10px] sm:text-left" style={{ color: 'var(--ink-muted)' }}>
+                      Use os <strong>3 pontinhos</strong> no cartão para pagar fatura, adicionar compra ou editar.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Pagination Dots for multiple cards */}
+                {metrics.cardInvoices.length > 1 && (
+                  <div className="flex items-center justify-center gap-2 pt-1">
+                    {metrics.cardInvoices.map((c, idx) => {
+                      const isCurrent = idx === safeCardIdx;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => setActiveCardIdx(idx)}
+                          title={c.label}
+                          aria-label={`Ver cartão ${c.label}`}
+                          className="h-2 cursor-pointer rounded-full transition-all"
+                          style={{
+                            width: isCurrent ? '22px' : '8px',
+                            backgroundColor: isCurrent
+                              ? 'var(--accent-primary)'
+                              : 'var(--border-soft)',
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </SpotlightCard></>);
+  const historyPanel = (<>        <SpotlightCard interactive={false} className="h-full p-5">
+          <div className="flex h-full flex-col justify-between">
+            <div>
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <div className="flex items-start gap-2.5">
+                  <span
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
+                    style={{
+                      borderColor: 'var(--accent-border-30)',
+                      backgroundColor: 'var(--accent-tint-15)',
+                      color: 'var(--accent-primary)',
+                    }}
+                  >
+                    <Clock className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <h3 className="font-display text-base font-bold leading-tight">
+                      Histórico Recente de Registros
+                    </h3>
+                    <p className="font-mono text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
+                      Últimas movimentações da planilha doméstica.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('cards')}
+                  className="retro-btn shrink-0 rounded-full px-3 py-1 font-mono text-[11px] font-bold"
+                  style={{ backgroundColor: 'var(--accent-tint-15)', color: 'var(--accent-primary)' }}
+                >
+                  Ver Cartões ({state.transactions.length})
+                </button>
+              </div>
+
+              {recentTransactions.length === 0 ? (
+                <div className="space-y-2.5">
+                  {recentHouseActivity.map((act) => (
+                    <div
+                      key={act.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5"
+                      style={{
+                        borderColor: 'var(--border-soft)',
+                        backgroundColor: 'var(--bg-surface-alt)',
+                      }}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border"
+                          style={{
+                            borderColor: 'var(--accent-border-30)',
+                            backgroundColor: 'var(--bg-surface)',
+                            color:
+                              act.icon === 'card'
+                                ? 'var(--accent-green)'
+                                : act.icon === 'budget'
+                                ? '#EAB308'
+                                : 'var(--accent-primary)',
+                          }}
+                        >
+                          {act.icon === 'card' ? (
+                            <CreditCardIcon className="h-3.5 w-3.5" />
+                          ) : act.icon === 'budget' ? (
+                            <Tag className="h-3.5 w-3.5" />
+                          ) : (
+                            <ShoppingBag className="h-3.5 w-3.5" />
+                          )}
+                        </span>
+                        <span className="truncate text-xs font-semibold">{act.title}</span>
+                      </div>
+                      <span
+                        className="shrink-0 font-mono text-[10px]"
+                        style={{ color: 'var(--ink-muted)' }}
+                      >
+                        {act.meta}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="divide-y" style={{ borderColor: 'var(--border-soft)' }}>
+                  {recentTransactions.map((tx, idx) => (
+                    <AnimatedListItem
+                      key={tx.id}
+                      index={idx}
+                      className="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {tx.model3d ? (
+                          <Furniture3DThumb
+                            modelId={tx.model3d}
+                            colors={tx.model3dColors}
+                            onColorsChange={(model3dColors) =>
+                              onUpdateTransaction(tx.id, { model3dColors })
+                            }
+                            size="xs"
+                            title={tx.title}
+                          />
+                        ) : (
+                          <div
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"
+                            style={{
+                              borderColor: 'var(--border-strong)',
+                              backgroundColor:
+                                tx.type === 'income'
+                                  ? 'rgba(22, 163, 74, 0.14)'
+                                  : 'var(--accent-tint-10)',
+                              color:
+                                tx.type === 'income'
+                                  ? 'var(--accent-green)'
+                                  : 'var(--accent-primary)',
+                            }}
+                          >
+                            {tx.type === 'income' ? (
+                              <ArrowUpRight className="h-4 w-4" />
+                            ) : (
+                              <ArrowDownRight className="h-4 w-4" />
+                            )}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold">{tx.title}</p>
+                          <div
+                            className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px]"
+                            style={{ color: 'var(--ink-secondary)' }}
+                          >
+                            <span>{formatDateBR(tx.date)}</span>
+                            <span>•</span>
+                            <span>{tx.room}</span>
+                            {tx.store && (
+                              <>
+                                <span>•</span>
+                                <StoreBadge store={tx.store} size="xs" />
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="font-mono text-xs font-bold tabular-nums"
+                          style={{
+                            color:
+                              tx.type === 'income'
+                                ? 'var(--accent-green)'
+                                : 'var(--ink-primary)',
+                          }}
+                        >
+                          {tx.type === 'income' ? '+' : '-'} {formatBRL(tx.amount)}
+                        </span>
+                      </div>
+                    </AnimatedListItem>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {recentTransactions.length === 0 && (
+              <div className="mt-4 flex items-center justify-between border-t pt-3" style={{ borderColor: 'var(--border-soft)' }}>
+                <span className="font-mono text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                  Nenhum gasto/entrada lançado na planilha ainda
+                </span>
+                <button
+                  type="button"
+                  onClick={onOpenNewTx}
+                  className="retro-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] font-bold text-white"
+                  style={{ backgroundColor: 'var(--accent-primary)' }}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Primeiro Registro
+                </button>
+              </div>
+            )}
+          </div>
+        </SpotlightCard></>);
   return (
     <div className="dashboard-motion space-y-6">
-      {/* HERO BANNER — Left Title & Pill CTAs + Right Live 3D Cozy Living Room */}
-      <div className="hero-stage grid grid-cols-1 items-center gap-5 lg:grid-cols-12">
-        <div className="relative z-10 lg:col-span-5">
-          <div
-            className="mb-3 inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider"
-            style={{
-              borderColor: 'var(--accent-border-30)',
-              backgroundColor: 'var(--accent-tint-10)',
-              color: 'var(--accent-primary)',
-            }}
-          >
-            <span
-              className="h-1.5 w-1.5 rounded-full"
-              style={{ backgroundColor: 'var(--accent-primary)' }}
-            />
-            Painel Financeiro // {state.settings.houseName || 'Minha Casa'}
+      {section === 'cards' && cardsPanel}
+      {section === 'history' && historyPanel}
+      {section === 'dashboard' && <>
+      {/* COMPACT HERO BANNER — Left Title & Pill CTAs + Right Compact Live 3D Room */}
+      <div className="hero-stage grid grid-cols-1 items-center gap-4 lg:grid-cols-12">
+        <div className="relative z-10 lg:col-span-6">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <div
+              className="inline-flex items-center gap-2 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider"
+              style={{
+                borderColor: 'var(--accent-border-30)',
+                backgroundColor: 'var(--accent-tint-10)',
+                color: 'var(--accent-primary)',
+              }}
+            >
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: 'var(--accent-primary)' }}
+              />
+              MORA · Gestor de Casa // {state.settings.houseName || 'Minha Casa'}
+            </div>
+
+            {monthSummary.deltaPct !== null && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold"
+                style={{
+                  borderColor:
+                    monthSummary.deltaAmount <= 0
+                      ? 'rgba(22, 163, 74, 0.3)'
+                      : 'rgba(239, 68, 68, 0.3)',
+                  backgroundColor:
+                    monthSummary.deltaAmount <= 0
+                      ? 'rgba(22, 163, 74, 0.1)'
+                      : 'rgba(239, 68, 68, 0.1)',
+                  color:
+                    monthSummary.deltaAmount <= 0
+                      ? 'var(--accent-green)'
+                      : 'var(--accent-berry)',
+                }}
+              >
+                {monthSummary.deltaAmount > 0 ? '+' : ''}
+                {monthSummary.deltaPct}% vs. {formatMonthLabel(monthSummary.prevMonth, 'short')}
+              </span>
+            )}
           </div>
 
-          <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-[42px] lg:leading-[1.1]">
-            <BlurText text="Visão Geral da Casa" />
+          <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl lg:leading-[1.12]">
+            <BlurText text="Central da Sua Casa" />
           </h1>
-          <p className="mt-2.5 max-w-xl text-sm leading-relaxed sm:text-[15px]" style={{ color: 'var(--ink-secondary)' }}>
-            Controle consolidado de saldos, faturas de cartão, parcelas ativas e planejamento da sua lista de compras.
+          <p className="mt-1.5 max-w-lg text-xs leading-relaxed sm:text-sm" style={{ color: 'var(--ink-secondary)' }}>
+            Cartões, contas de casa, categorias em destaque, parcelamentos e planejamento dos ambientes em um só lugar.
           </p>
 
-          <div className="mt-5 flex flex-wrap items-center gap-3">
+          <div className="mt-3.5 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={onOpenNewTx}
-              className="retro-btn inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-bold text-white"
+              className="retro-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-white"
               style={{ backgroundColor: 'var(--accent-primary)' }}
             >
-              <Plus className="h-4 w-4" />
-              Novo Gasto / Entrada
+              <Plus className="h-3.5 w-3.5" />
+              Novo Gasto
             </button>
             <button
               type="button"
               onClick={() => {
                 setHouseName(state.settings.houseName);
                 setMonthlyHomeBudget(state.settings.monthlyHomeBudget);
-                setEmergencyReserve(state.settings.emergencyReserve);
+                setEmergencyReserve(state.settings.emergencyReserve); setReserveGoal(state.settings.reserveGoal ?? 0);
                 setBudgetModalOpen(true);
               }}
-              className="retro-btn inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-bold"
+              className="retro-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"
               style={{
                 backgroundColor: 'var(--accent-tint-15)',
                 color: 'var(--ink-primary)',
               }}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" style={{ color: 'var(--accent-primary)' }} />
-              Orçamento da Casa
+              Orçamento
             </button>
+
+            {/* Seletor de Competência inline */}
+            <div
+              className="glass-pill inline-flex items-center gap-0.5 rounded-full px-1 py-0.5"
+              aria-label="Selecionar competência da dashboard"
+            >
+              <button
+                type="button"
+                disabled={!canPrevMonth}
+                onClick={() => canPrevMonth && setSelectedMonth(availableMonths[monthIdx + 1])}
+                aria-label="Mês anterior"
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-35 dark:hover:bg-white/10"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+              <label className="inline-flex items-center gap-1.5 px-1.5 font-mono text-[11px] font-bold">
+                <Calendar className="h-3 w-3" style={{ color: 'var(--accent-primary)' }} />
+                <select
+                  aria-label="Competência da dashboard"
+                  value={activeMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  className="cursor-pointer bg-transparent pr-1 outline-none"
+                >
+                  {availableMonths.map((m) => (
+                    <option key={m} value={m} style={{ color: '#0f172a' }}>
+                      {formatMonthLabel(m, 'long')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                disabled={!canNextMonth}
+                onClick={() => canNextMonth && setSelectedMonth(availableMonths[monthIdx - 1])}
+                aria-label="Próximo mês"
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-35 dark:hover:bg-white/10"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Live 3D Cozy Living Room Vignette reacting to Accent Color */}
-        <motion.div initial={reducedMotion ? false : { opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }} className="hero-showcase relative isolate min-w-0 lg:col-span-7">
+        {/* Compact Live 3D Cozy Living Room Vignette reacting to Accent Color */}
+        <motion.div initial={reducedMotion ? false : { opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }} className="hero-showcase relative isolate min-w-0 lg:col-span-6">
           <div aria-hidden="true" className="hero-orbit hero-orbit-one" />
           <div aria-hidden="true" className="hero-orbit hero-orbit-two" />
-          <HeroRoom3D accentColor={accentColor} className="h-[320px] w-full sm:h-[400px] xl:h-[460px]" />
-          <button type="button" onClick={() => onNavigate('wishlist')} className="hero-float hero-float-one retro-card flex items-center gap-3 rounded-2xl p-3 text-left sm:p-4">
-            <span className="hero-float-icon"><Heart className="h-5 w-5" /></span>
-            <span><span className="block font-mono text-[9px] uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>Sua próxima conquista</span><span className="mt-1 block text-xs font-bold sm:text-sm">{state.wishlist.filter(item => item.status !== 'comprado').length} desejos para o seu lar</span></span>
+          <HeroRoom3D accentColor={accentColor} className="h-[185px] w-full sm:h-[215px] xl:h-[235px]" />
+          <button type="button" onClick={() => onNavigate('wishlist')} className="hero-float hero-float-one retro-card flex items-center gap-2 rounded-xl px-2.5 py-2 text-left">
+            <span className="hero-float-icon"><Heart className="h-3.5 w-3.5" /></span>
+            <span><span className="block font-mono text-[8.5px] uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>Wishlist</span><span className="block text-[11px] font-bold">{state.wishlist.filter(item => item.status !== 'comprado').length} desejos</span></span>
           </button>
-          <button type="button" onClick={() => document.getElementById('room-name')?.focus()} className="hero-float hero-float-two retro-card flex items-center gap-2.5 rounded-2xl p-3 text-left sm:p-4">
-            <span className="hero-float-icon"><Box className="h-5 w-5" /></span>
-            <span><span className="block text-xs font-bold sm:text-sm">{state.rooms.length} {state.rooms.length === 1 ? 'ambiente' : 'ambientes'}</span><span className="mt-1 block font-mono text-[9px]" style={{ color: 'var(--ink-muted)' }}>Uma casa com a sua cara</span></span>
+          <button type="button" onClick={() => onNavigate('products')} className="hero-float hero-float-two retro-card flex items-center gap-2 rounded-xl px-2.5 py-2 text-left">
+            <span className="hero-float-icon"><Box className="h-3.5 w-3.5" /></span>
+            <span><span className="block text-[11px] font-bold">{state.products.length} {state.products.length === 1 ? 'produto' : 'produtos'}</span><span className="block font-mono text-[8.5px]" style={{ color: 'var(--ink-muted)' }}>{state.rooms.length} ambientes</span></span>
           </button>
-          <span aria-hidden="true" className="hero-spark hero-spark-one">✦</span>
-          <span aria-hidden="true" className="hero-spark hero-spark-two">✧</span>
-          <div className="hero-scene-caption pointer-events-none absolute inset-x-0 bottom-3 text-center font-mono text-[9px] uppercase tracking-[.2em]" style={{ color: 'var(--ink-muted)' }}>Seu espaço, novas possibilidades</div>
         </motion.div>
       </div>
 
-      {/* 4 KPI Cards Row */}
+      {/* Primary Executive KPIs */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SpotlightCard
-          className="cursor-pointer p-4 sm:p-5"
-          onClick={() => {
-            setHouseName(state.settings.houseName);
-            setMonthlyHomeBudget(state.settings.monthlyHomeBudget);
-            setEmergencyReserve(state.settings.emergencyReserve);
-            setBudgetModalOpen(true);
-          }}
-        >
-          <div className="flex items-center gap-2">
-            <span
-              className="flex h-7 w-7 items-center justify-center rounded-lg border"
-              style={{
-                borderColor: 'var(--accent-border-30)',
-                backgroundColor: 'var(--accent-tint-10)',
-                color: 'var(--accent-green)',
-              }}
+        {[
+          monthSummary.hasBudgetConfigured
+            ? {
+                title: 'Saldo livre do mês',
+                badge: `${monthSummary.budgetPercent.toFixed(0)}% usado`,
+                value: monthSummary.freeBalance,
+                icon: Wallet,
+                progress:
+                  monthSummary.budgetBase > 0
+                    ? (Math.max(0, monthSummary.freeBalance) / monthSummary.budgetBase) * 100
+                    : 0,
+                subline: `Comprometido: ${formatBRL(monthSummary.totalCommitted)} de ${formatBRL(monthSummary.budgetBase)}`,
+                description: 'Saldo disponível no orçamento',
+                action: () => {
+                  setHouseName(state.settings.houseName);
+                  setMonthlyHomeBudget(state.settings.monthlyHomeBudget);
+                  setEmergencyReserve(state.settings.emergencyReserve);
+                  setReserveGoal(state.settings.reserveGoal ?? 0);
+                  setBudgetModalOpen(true);
+                },
+              }
+            : {
+                title: `Total em ${formatMonthLabel(activeMonth, 'short')}`,
+                badge: `${monthSummary.txCount} lanç.`,
+                value: monthSummary.totalCommitted,
+                icon: Wallet,
+                progress:
+                  monthSummary.totalCommitted > 0
+                    ? (monthSummary.paidTotal / monthSummary.totalCommitted) * 100
+                    : 0,
+                subline: `Fixos ${formatBRL(monthSummary.fixedTotal)} · Var. ${formatBRL(monthSummary.variableTotal)}`,
+                description: 'Clique para definir seu orçamento mensal',
+                action: () => {
+                  setHouseName(state.settings.houseName);
+                  setMonthlyHomeBudget(state.settings.monthlyHomeBudget);
+                  setEmergencyReserve(state.settings.emergencyReserve);
+                  setReserveGoal(state.settings.reserveGoal ?? 0);
+                  setBudgetModalOpen(true);
+                },
+              },
+          {
+            title: 'Reserva do lar',
+            badge: state.settings.reserveGoal
+              ? `${Math.min(100, (state.settings.emergencyReserve / state.settings.reserveGoal) * 100).toFixed(1)}%`
+              : 'Sem meta',
+            value: state.settings.emergencyReserve,
+            icon: ShieldCheck,
+            progress: state.settings.reserveGoal
+              ? (state.settings.emergencyReserve / state.settings.reserveGoal) * 100
+              : 0,
+            subline: state.settings.reserveGoal
+              ? `Meta: ${formatBRL(state.settings.reserveGoal)}`
+              : 'Clique para definir meta da reserva',
+            description: state.settings.reserveGoal
+              ? 'Meta: ' + formatBRL(state.settings.reserveGoal)
+              : 'Defina a meta da reserva',
+            action: () => {
+              setHouseName(state.settings.houseName);
+              setMonthlyHomeBudget(state.settings.monthlyHomeBudget);
+              setEmergencyReserve(state.settings.emergencyReserve);
+              setReserveGoal(state.settings.reserveGoal ?? 0);
+              setBudgetModalOpen(true);
+            },
+          },
+          {
+            title: 'Parcelas no mês',
+            badge: `${monthSummary.activePlansCount} ${monthSummary.activePlansCount === 1 ? 'plano' : 'planos'}`,
+            value: monthSummary.installmentsTotal,
+            icon: Layers,
+            progress: monthSummary.installmentProgressPct,
+            subline: `Em aberto total: ${formatBRL(monthSummary.remainingInstallmentsTotal)}`,
+            description: 'Progresso dos parcelamentos quitados',
+            action: () => onNavigate('cards'),
+          },
+          {
+            title: 'Wishlist da casa',
+            badge:
+              monthSummary.wishlistPixSavings > 0
+                ? `-${formatBRL(monthSummary.wishlistPixSavings)} PIX`
+                : `${monthSummary.boughtWishCount}/${state.wishlist.length}`,
+            value: monthSummary.wishlistTotal,
+            icon: Heart,
+            progress: state.wishlist.length
+              ? (monthSummary.boughtWishCount / state.wishlist.length) * 100
+              : 0,
+            subline:
+              monthSummary.activeWishCount > 0
+                ? `No PIX: ${formatBRL(monthSummary.wishlistPixTotal)} · ${monthSummary.activeWishCount} ativos`
+                : 'Todos os desejos concluídos!',
+            description: 'Progresso dos desejos realizados',
+            action: () => onNavigate('wishlist'),
+          },
+        ].map((metric) => (
+          <SpotlightCard key={metric.title} className="p-5">
+            <button
+              type="button"
+              onClick={metric.action}
+              className="w-full cursor-pointer text-left"
+              title={metric.description}
             >
-              <Wallet className="h-3.5 w-3.5" />
-            </span>
-            <span className="font-mono text-[10px] font-bold tracking-wider uppercase" style={{ color: 'var(--ink-secondary)' }}>
-              Saldo Livre do Mês
-            </span>
-          </div>
-          <div
-            className="mt-2.5 font-mono text-2xl font-bold tracking-tight"
-            style={{
-              color: metrics.freeBalance >= 0 ? 'var(--accent-green)' : 'var(--accent-berry)',
-            }}
-          >
-            <CountUp to={metrics.freeBalance} currency />
-          </div>
-          <div className="mt-3">
-            <div className="mb-1 flex items-center justify-between font-mono text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
-              <span>Uso do orçamento</span>
-              <span className="font-bold">{metrics.budgetPercent.toFixed(0)}%</span>
-            </div>
-            <div
-              className="h-2 w-full overflow-hidden rounded-full border"
-              style={{
-                borderColor: 'var(--border-strong)',
-                backgroundColor: 'var(--bg-surface-alt)',
-              }}
-            >
-              <div
-                className="h-full rounded-full transition-all duration-500"
-                style={{
-                  width: `${metrics.budgetPercent}%`,
-                  backgroundColor:
-                    metrics.budgetPercent > 88
-                      ? 'var(--accent-berry)'
-                      : metrics.budgetPercent > 70
-                      ? 'var(--accent-amber)'
-                      : 'var(--accent-green)',
-                }}
-              />
-            </div>
-          </div>
-        </SpotlightCard>
-
-        <SpotlightCard
-          className="cursor-pointer p-4 sm:p-5"
-          onClick={() => (state.cards.length === 0 ? openNewCardModal() : onNavigate('installments'))}
-        >
-          <div className="flex items-center gap-2">
-            <span
-              className="flex h-7 w-7 items-center justify-center rounded-lg border"
-              style={{
-                borderColor: 'var(--accent-border-30)',
-                backgroundColor: 'var(--accent-tint-10)',
-                color: 'var(--accent-primary)',
-              }}
-            >
-              <CreditCardIcon className="h-3.5 w-3.5" />
-            </span>
-            <span className="font-mono text-[10px] font-bold tracking-wider uppercase" style={{ color: 'var(--ink-secondary)' }}>
-              Faturas em Aberto
-            </span>
-          </div>
-          <div className="mt-2.5 font-mono text-2xl font-bold tracking-tight" style={{ color: 'var(--accent-primary)' }}>
-            <CountUp to={metrics.openInvoicesTotal} currency />
-          </div>
-          <div className="mt-2.5 text-xs" style={{ color: 'var(--ink-secondary)' }}>
-            Cartões cadastrados: <strong className="font-mono">{state.cards.length}</strong>
-          </div>
-          <p className="mt-0.5 font-mono text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-            {state.cards.length === 0
-              ? 'Clique para cadastrar seu primeiro cartão'
-              : `${metrics.cardInvoices.filter((c) => !c.paidThisMonth).length} de ${metrics.cardInvoices.length} em aberto`}
-          </p>
-        </SpotlightCard>
-
-        <SpotlightCard
-          className="cursor-pointer p-4 sm:p-5"
-          onClick={() => onNavigate('installments')}
-        >
-          <div className="flex items-center gap-2">
-            <span
-              className="flex h-7 w-7 items-center justify-center rounded-lg border"
-              style={{
-                borderColor: 'var(--accent-border-30)',
-                backgroundColor: 'var(--accent-tint-10)',
-                color: '#d4941e',
-              }}
-            >
-              <Layers className="h-3.5 w-3.5" />
-            </span>
-            <span className="font-mono text-[10px] font-bold tracking-wider uppercase" style={{ color: 'var(--ink-secondary)' }}>
-              Parcelas no Mês
-            </span>
-          </div>
-          <div className="mt-2.5 font-mono text-2xl font-bold tracking-tight">
-            <CountUp to={metrics.monthlyInstallmentsTotal} currency />
-          </div>
-          <div className="mt-2.5 flex items-center justify-between text-xs" style={{ color: 'var(--ink-secondary)' }}>
-            <span>Saldo a quitar:</span>
-            <span className="font-mono font-bold">
-              {formatBRL(metrics.remainingInstallmentsTotal)}
-            </span>
-          </div>
-          <p className="mt-0.5 font-mono text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-            {metrics.activePlansCount} compra(s) parcelada(s) ativa(s)
-          </p>
-        </SpotlightCard>
-
-        <SpotlightCard
-          className="cursor-pointer p-4 sm:p-5"
-          onClick={() => onNavigate('wishlist')}
-        >
-          <div className="flex h-full items-center justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                    style={{
+                      background: 'var(--accent-tint-10)',
+                      color: 'var(--accent-primary)',
+                    }}
+                  >
+                    <metric.icon className="h-4 w-4" />
+                  </span>
+                  <span
+                    className="truncate text-xs font-semibold"
+                    style={{ color: 'var(--ink-secondary)' }}
+                  >
+                    {metric.title}
+                  </span>
+                </div>
                 <span
-                  className="flex h-7 w-7 items-center justify-center rounded-lg border"
+                  className="shrink-0 rounded-full px-2 py-0.5 font-mono text-[9px] font-bold tabular-nums"
                   style={{
-                    borderColor: 'var(--accent-border-30)',
                     backgroundColor: 'var(--accent-tint-10)',
                     color: 'var(--accent-primary)',
                   }}
                 >
-                  <Heart className="h-3.5 w-3.5" />
-                </span>
-                <span className="font-mono text-[10px] font-bold tracking-wider uppercase" style={{ color: 'var(--ink-secondary)' }}>
-                  Wishlist da Casa
+                  {metric.badge}
                 </span>
               </div>
-              <div className="mt-2.5 font-mono text-2xl font-bold tracking-tight">
-                <CountUp to={metrics.wishlistTotal} currency />
+              <div className="mt-3.5 font-mono text-2xl font-bold tracking-tight">
+                <CountUp to={metric.value} currency />
               </div>
-              <div className="mt-2.5 flex items-center gap-2 text-xs" style={{ color: 'var(--accent-green)' }}>
-                <span>No PIX:</span>
-                <span className="font-mono font-bold">{formatBRL(metrics.wishlistPixTotal)}</span>
-              </div>
-              <p className="mt-0.5 font-mono text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                {metrics.activeWishCount} itens · {metrics.wishlistHighCount} prioridade alta
+              <p
+                className="mt-1 truncate font-mono text-[10px]"
+                style={{ color: 'var(--ink-muted)' }}
+              >
+                {metric.subline}
               </p>
-            </div>
-            <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border"
-              style={{
-                borderColor: 'var(--accent-border-30)',
-                backgroundColor: 'var(--accent-tint-15)',
-                color: 'var(--accent-primary)',
-              }}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </span>
-          </div>
-        </SpotlightCard>
+              <KpiProgress value={metric.progress} label={metric.description} />
+            </button>
+          </SpotlightCard>
+        ))}
       </div>
 
       {/* VITRINE 3D DA CASA — Filter Pills + Left Featured Live 3D Stage + Right Carousel */}
@@ -1272,420 +1665,289 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </SpotlightCard>
       )}
 
-      {/* ROW 3: Faturas & Cartões da Casa (Left) + Gastos por Categoria Donut (Right) */}
+      {/* SMART INSIGHTS STRIP — Automatic High-Signal Highlights */}
+      <SmartInsightsStrip
+        state={state}
+        activeMonth={activeMonth}
+        onNavigate={onNavigate}
+        onOpenBudget={() => {
+          setHouseName(state.settings.houseName);
+          setMonthlyHomeBudget(state.settings.monthlyHomeBudget);
+          setEmergencyReserve(state.settings.emergencyReserve);
+          setReserveGoal(state.settings.reserveGoal ?? 0);
+          setBudgetModalOpen(true);
+        }}
+      />
+
+      {/* GESTÃO DA CASA: Quantia Gasta por Cartão (Left) + Contas de Casa & Fixos (Right) */}
       <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
-        <SpotlightCard interactive={false} className="h-full p-5">
-          <div className="flex h-full flex-col justify-between">
-            <div className="mb-4 flex items-start gap-2.5">
-              <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
-                style={{
-                  borderColor: 'var(--accent-border-30)',
-                  backgroundColor: 'var(--accent-tint-15)',
-                  color: 'var(--accent-primary)',
-                }}
-              >
-                <CreditCardIcon className="h-4 w-4" />
-              </span>
-              <div>
-                <h2 className="font-display text-base font-bold tracking-tight">
-                  Faturas & Cartões da Casa
-                </h2>
-                <p className="font-mono text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-                  Cadastre apenas os cartões que você realmente usa para acompanhar faturas e limites automaticamente.
-                </p>
-              </div>
-            </div>
-
-            {metrics.cardInvoices.length === 0 ? (
-              <div
-                className="flex flex-1 flex-col items-center justify-center rounded-xl border-[1.5px] border-dashed px-5 py-6 text-center"
-                style={{
-                  borderColor: 'var(--accent-border-30)',
-                  backgroundColor: 'var(--accent-tint-10)',
-                }}
-              >
-                <CreditCardIcon
-                  className="mb-2 h-6 w-6 opacity-65"
-                  style={{ color: 'var(--accent-primary)' }}
-                />
-                <p className="font-display text-sm font-bold">Nenhum cartão cadastrado ainda</p>
-                <p className="mt-1 max-w-xs font-mono text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-                  Adicione seu cartão Nubank ou Banco do Brasil para acompanhar faturas e limites.
-                </p>
-                <button
-                  type="button"
-                  onClick={openNewCardModal}
-                  className="retro-btn mt-3 inline-flex items-center gap-1.5 rounded-full px-4 py-2 font-mono text-xs font-bold"
-                  style={{
-                    backgroundColor: 'var(--accent-tint-15)',
-                    color: 'var(--accent-primary)',
-                  }}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Cadastrar Cartão
-                </button>
-              </div>
-            ) : (
-              <div className="flex flex-1 flex-col justify-between gap-3">
-                <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
-                  {activeCard && (
-                    <div className="w-full max-w-[300px] shrink-0">
-                      <CreditCardVisual
-                        card={activeCard}
-                        onAddPurchase={(c) => {
-                          setPurchaseForm(emptyInvoicePurchaseForm());
-                          setPurchaseCard(c);
-                        }}
-                        onEdit={openEditCardModal}
-                        onDelete={(c) => {
-                          if (window.confirm(`Remover o cartão "${c.label}"?`)) {
-                            onDeleteCard(c.id);
-                          }
-                        }}
-                        onTogglePaid={onToggleCardPaid}
-                      />
-                    </div>
-                  )}
-
-                  <div className="flex flex-1 flex-col items-center justify-center gap-2.5 sm:items-start">
-                    <button
-                      type="button"
-                      onClick={openNewCardModal}
-                      className="retro-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 font-mono text-xs font-bold"
-                      style={{
-                        backgroundColor: 'var(--accent-tint-15)',
-                        color: 'var(--accent-primary)',
-                      }}
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Cadastrar Cartão
-                    </button>
-                    <p className="text-center font-mono text-[10px] sm:text-left" style={{ color: 'var(--ink-muted)' }}>
-                      Use os <strong>3 pontinhos</strong> no cartão para pagar fatura, adicionar compra ou editar.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Pagination Dots for multiple cards */}
-                {metrics.cardInvoices.length > 1 && (
-                  <div className="flex items-center justify-center gap-2 pt-1">
-                    {metrics.cardInvoices.map((c, idx) => {
-                      const isCurrent = idx === safeCardIdx;
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => setActiveCardIdx(idx)}
-                          title={c.label}
-                          aria-label={`Ver cartão ${c.label}`}
-                          className="h-2 cursor-pointer rounded-full transition-all"
-                          style={{
-                            width: isCurrent ? '22px' : '8px',
-                            backgroundColor: isCurrent
-                              ? 'var(--accent-primary)'
-                              : 'var(--border-soft)',
-                          }}
-                        />
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </SpotlightCard>
-
-        {(state.transactions.some(t => t.type === 'expense' && t.date.startsWith(activeMonth)) || state.installments.some(p => p.paidInstallments < p.totalInstallments) || state.wishlist.some(w => w.status !== 'comprado')) ? (<CategoryDonutCard
+        <SpendByCardChartCard
           state={state}
-          accentColor={accentColor}
           activeMonth={activeMonth}
-        />) : <EmptyChart title="Distribuição do orçamento" description="Adicione seu primeiro lançamento para descobrir como o orçamento se distribui." action="Cadastrar lançamento" onClick={onOpenNewTx} />}
+          accentColor={accentColor}
+          onNavigate={onNavigate}
+        />
+        <HouseBillsChartCard
+          state={state}
+          activeMonth={activeMonth}
+          accentColor={accentColor}
+          onNavigate={onNavigate}
+        />
       </div>
 
-      {/* ROW 4: Linhas: PIX vs. Valor Total (Left) + Barras: Total por Loja (Right) */}
+      {/* CATEGORIAS EM DESTAQUE: Maiores Gastos do Mês com Logos (Left) + Donut & Raio-X (Right) */}
+      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
+        <TopCategoriesChartCard
+          state={state}
+          activeMonth={activeMonth}
+          accentColor={accentColor}
+          onNavigate={onNavigate}
+        />
+        {(state.transactions.some(t => t.type === 'expense' && (t.invoiceMonth ?? t.date.slice(0, 7)) === activeMonth) || state.installments.some(p => p.paidInstallments < p.totalInstallments) || state.wishlist.some(w => w.status !== 'comprado')) ? (
+          <CategoryDonutCard
+            state={state}
+            accentColor={accentColor}
+            activeMonth={activeMonth}
+          />
+        ) : (
+          <EmptyChart
+            title="Distribuição do orçamento"
+            description="Adicione seu primeiro lançamento para descobrir como o orçamento se distribui."
+            action="Cadastrar lançamento"
+            onClick={onOpenNewTx}
+          />
+        )}
+      </div>
+
+      {/* COMPORTAMENTO DE GASTOS: Ritmo Diário/Semanal/Mensal (Left) + Top Estabelecimentos/Maiores/Recentes (Right) */}
+      <SpendingBehaviorRow
+        state={state}
+        activeMonth={activeMonth}
+        accentColor={accentColor}
+        onNavigate={onNavigate}
+      />
+
+      {/* RADAR OPERACIONAL: Cartões & Limites (Left) + Agenda de Vencimentos & Contas da Casa (Right) */}
+      <CardsAndDueRadar
+        state={state}
+        activeMonth={activeMonth}
+        onNavigate={onNavigate}
+      />
+
+      {/* ROW 3: Projeção Futura 8 Meses (Left) + Reserva do Lar por Mês (Right) */}
       <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
         {(state.wishlist.some(w => w.status !== 'comprado') || state.installments.some(p => p.paidInstallments < p.totalInstallments)) ? (<OrganicLineCard
           state={state}
           accentColor={accentColor}
           activeMonth={activeMonth}
         />) : <EmptyChart title="Planos que ganham forma" description="Seus desejos e parcelamentos vão desenhar este gráfico. Comece cadastrando um item." action="Ir para a wishlist" onClick={() => onNavigate('wishlist')} />}
+        <ReserveChartCard state={state} accentColor={accentColor} activeMonth={activeMonth} />
+      </div>
+
+      {/* ROW 4: Wishlist por Loja / Prioridade (Full or Paired with Rooms below) */}
+      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
         {(state.wishlist.some(w => w.status !== 'comprado')) ? (<StoreBarCard
           state={state}
           accentColor={accentColor}
           activeMonth={activeMonth}
         />) : <EmptyChart title="Cada compra tem seu lugar" description="Cadastre um desejo com sua loja e valor para comparar seus planos de compra." action="Ir para a wishlist" onClick={() => onNavigate('wishlist')} />}
-      </div>
+        {(() => {
+          const effectiveRoomMode =
+            roomViewMode === 'auto'
+              ? metrics.hasRoomSpending
+                ? 'spending'
+                : 'wishlist'
+              : roomViewMode;
+          const activeRoomList =
+            effectiveRoomMode === 'spending'
+              ? metrics.spendingRoomData
+              : metrics.wishlistRoomData;
+          const activeRoomMax = Math.max(...activeRoomList.map((r) => r.value), 1);
 
-      {/* ROW 5: Histórico Recente de Registros (Left) + Wishlist por Cômodo (Right) */}
-      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
-        <SpotlightCard interactive={false} className="h-full p-5">
-          <div className="flex h-full flex-col justify-between">
-            <div>
-              <div className="mb-4 flex items-center justify-between gap-2">
-                <div className="flex items-start gap-2.5">
-                  <span
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
-                    style={{
-                      borderColor: 'var(--accent-border-30)',
-                      backgroundColor: 'var(--accent-tint-15)',
-                      color: 'var(--accent-primary)',
-                    }}
-                  >
-                    <Clock className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <h3 className="font-display text-base font-bold leading-tight">
-                      Histórico Recente de Registros
-                    </h3>
-                    <p className="font-mono text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-                      Últimas movimentações da planilha doméstica.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('ledger')}
-                  className="retro-btn shrink-0 rounded-full px-3 py-1 font-mono text-[11px] font-bold"
-                  style={{ backgroundColor: 'var(--accent-tint-15)', color: 'var(--accent-primary)' }}
-                >
-                  Ver Planilha ({state.transactions.length})
-                </button>
-              </div>
+          return (
+            <SpotlightCard interactive={false} className="h-full p-5">
+              <div className="flex h-full flex-col justify-between">
+                <div>
+                  <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex items-start gap-2.5">
+                      <span
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
+                        style={{
+                          borderColor: 'var(--accent-border-30)',
+                          backgroundColor: 'var(--accent-tint-15)',
+                          color: 'var(--accent-primary)',
+                        }}
+                      >
+                        <Heart className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <h3 className="font-display text-base font-bold leading-tight">
+                          {effectiveRoomMode === 'spending'
+                            ? 'Gastos por Cômodo'
+                            : 'Wishlist por Cômodo'}
+                        </h3>
+                        <p
+                          className="font-mono text-[11px]"
+                          style={{ color: 'var(--ink-secondary)' }}
+                        >
+                          {effectiveRoomMode === 'spending'
+                            ? `Distribuição dos gastos com cômodo em ${formatMonthLabel(activeMonth, 'short')}.`
+                            : 'Total planejado (Prazo e PIX) por ambiente da casa.'}
+                        </p>
+                      </div>
+                    </div>
 
-              {recentTransactions.length === 0 ? (
-                <div className="space-y-2.5">
-                  {recentHouseActivity.map((act) => (
                     <div
-                      key={act.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5"
+                      className="inline-flex rounded-full border p-0.5 font-mono text-[10px] font-bold"
                       style={{
-                        borderColor: 'var(--border-soft)',
+                        borderColor: 'var(--border-strong)',
                         backgroundColor: 'var(--bg-surface-alt)',
                       }}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border"
-                          style={{
-                            borderColor: 'var(--accent-border-30)',
-                            backgroundColor: 'var(--bg-surface)',
-                            color:
-                              act.icon === 'card'
-                                ? 'var(--accent-green)'
-                                : act.icon === 'budget'
-                                ? '#EAB308'
-                                : 'var(--accent-primary)',
-                          }}
-                        >
-                          {act.icon === 'card' ? (
-                            <CreditCardIcon className="h-3.5 w-3.5" />
-                          ) : act.icon === 'budget' ? (
-                            <Tag className="h-3.5 w-3.5" />
-                          ) : (
-                            <ShoppingBag className="h-3.5 w-3.5" />
-                          )}
-                        </span>
-                        <span className="truncate text-xs font-semibold">{act.title}</span>
-                      </div>
-                      <span
-                        className="shrink-0 font-mono text-[10px]"
-                        style={{ color: 'var(--ink-muted)' }}
-                      >
-                        {act.meta}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="divide-y" style={{ borderColor: 'var(--border-soft)' }}>
-                  {recentTransactions.map((tx, idx) => (
-                    <AnimatedListItem
-                      key={tx.id}
-                      index={idx}
-                      className="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        {tx.model3d ? (
-                          <Furniture3DThumb
-                            modelId={tx.model3d}
-                            colors={tx.model3dColors}
-                            onColorsChange={(model3dColors) =>
-                              onUpdateTransaction(tx.id, { model3dColors })
-                            }
-                            size="xs"
-                            title={tx.title}
-                          />
-                        ) : (
-                          <div
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"
-                            style={{
-                              borderColor: 'var(--border-strong)',
-                              backgroundColor:
-                                tx.type === 'income'
-                                  ? 'rgba(22, 163, 74, 0.14)'
-                                  : 'var(--accent-tint-10)',
-                              color:
-                                tx.type === 'income'
-                                  ? 'var(--accent-green)'
-                                  : 'var(--accent-primary)',
-                            }}
-                          >
-                            {tx.type === 'income' ? (
-                              <ArrowUpRight className="h-4 w-4" />
-                            ) : (
-                              <ArrowDownRight className="h-4 w-4" />
-                            )}
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-bold">{tx.title}</p>
-                          <div
-                            className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px]"
-                            style={{ color: 'var(--ink-secondary)' }}
-                          >
-                            <span>{formatDateBR(tx.date)}</span>
-                            <span>•</span>
-                            <span>{tx.room}</span>
-                            {tx.store && (
-                              <>
-                                <span>•</span>
-                                <StoreBadge store={tx.store} size="xs" />
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="font-mono text-xs font-bold tabular-nums"
-                          style={{
-                            color:
-                              tx.type === 'income'
-                                ? 'var(--accent-green)'
-                                : 'var(--ink-primary)',
-                          }}
-                        >
-                          {tx.type === 'income' ? '+' : '-'} {formatBRL(tx.amount)}
-                        </span>
-                      </div>
-                    </AnimatedListItem>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {recentTransactions.length === 0 && (
-              <div className="mt-4 flex items-center justify-between border-t pt-3" style={{ borderColor: 'var(--border-soft)' }}>
-                <span className="font-mono text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                  Nenhum gasto/entrada lançado na planilha ainda
-                </span>
-                <button
-                  type="button"
-                  onClick={onOpenNewTx}
-                  className="retro-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-mono text-[11px] font-bold text-white"
-                  style={{ backgroundColor: 'var(--accent-primary)' }}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Primeiro Registro
-                </button>
-              </div>
-            )}
-          </div>
-        </SpotlightCard>
-
-        {/* Wishlist grouped by the user's rooms. */}
-        <SpotlightCard interactive={false} className="h-full p-5">
-          <div className="flex h-full flex-col justify-between">
-            <div>
-              <div className="mb-4 flex items-start gap-2.5">
-                <span
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
-                  style={{
-                    borderColor: 'var(--accent-border-30)',
-                    backgroundColor: 'var(--accent-tint-15)',
-                    color: 'var(--accent-primary)',
-                  }}
-                >
-                  <Heart className="h-4 w-4" />
-                </span>
-                <div>
-                  <h3 className="font-display text-base font-bold leading-tight">
-                    {metrics.hasRealSpending ? 'Gastos por Cômodo' : 'Wishlist por Cômodo'}
-                  </h3>
-                  <p className="font-mono text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-                    {metrics.hasRealSpending
-                      ? 'Distribuição atual por ambiente da casa.'
-                      : 'Total planejado por ambiente da casa.'}
-                  </p>
-                </div>
-              </div>
-
-              {!metrics.roomData.some(room => room.count > 0) && <div className="bg-[var(--bg-surface-alt)] rounded-xl border border-dashed p-6 text-center">
-                <p className="mb-4 text-sm">Seus planos por cômodo aparecem aqui quando você cadastrar o primeiro item.</p>
-                <button type="button" onClick={() => state.rooms.length ? onNavigate('wishlist') : document.getElementById('room-name')?.focus()} className="retro-btn rounded-xl px-4 py-2 text-sm font-bold" style={{ background: 'var(--accent-primary)', color: 'white' }}>{state.rooms.length ? 'Cadastrar desejo' : 'Criar primeiro cômodo'}</button>
-              </div>}
-              <div className="space-y-2.5">
-                {metrics.roomData.map((item, idx) => {
-                  const pct =
-                    item.value > 0
-                      ? Math.max(5, (item.value / metrics.maxRoomValue) * 100)
-                      : 0;
-                  const barColor = idx === 0 && item.value > 0 ? accentColor : item.color;
-                  return (
-                    <div key={item.room}>
-                      <div className="mb-1 flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="h-2 w-2 rounded-full"
-                            style={{
-                              backgroundColor: item.value > 0 ? barColor : 'var(--border-soft)',
-                            }}
-                          />
-                          <span
-                            className="font-semibold"
-                            style={{ opacity: item.value > 0 ? 1 : 0.6 }}
-                          >
-                            {item.room}
-                          </span>
-                          <span className="font-mono text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                            ({item.count} {item.count === 1 ? 'item' : 'itens'})
-                          </span>
-                        </div>
-                        <span
-                          className="font-mono font-bold tabular-nums"
-                          style={{
-                            color: item.value > 0 ? 'var(--ink-primary)' : 'var(--ink-muted)',
-                          }}
-                        >
-                          {formatBRL(item.value)}
-                        </span>
-                      </div>
-                      <div
-                        className="h-2 w-full overflow-hidden rounded-full border"
+                      <button
+                        type="button"
+                        onClick={() => setRoomViewMode('wishlist')}
+                        className="cursor-pointer rounded-full px-2.5 py-0.5 transition-colors"
                         style={{
-                          borderColor:
-                            item.value > 0 ? 'var(--border-strong)' : 'var(--border-soft)',
-                          backgroundColor: 'var(--bg-surface-alt)',
+                          backgroundColor:
+                            effectiveRoomMode === 'wishlist'
+                              ? 'var(--accent-primary)'
+                              : 'transparent',
+                          color:
+                            effectiveRoomMode === 'wishlist' ? '#fff' : 'var(--ink-secondary)',
                         }}
                       >
-                        <div
-                          className="h-full rounded-full transition-all duration-700"
-                          style={{
-                            width: `${pct}%`,
-                            backgroundColor: barColor,
-                          }}
-                        />
-                      </div>
+                        Planejado
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRoomViewMode('spending')}
+                        className="cursor-pointer rounded-full px-2.5 py-0.5 transition-colors"
+                        style={{
+                          backgroundColor:
+                            effectiveRoomMode === 'spending'
+                              ? 'var(--accent-primary)'
+                              : 'transparent',
+                          color:
+                            effectiveRoomMode === 'spending' ? '#fff' : 'var(--ink-secondary)',
+                        }}
+                      >
+                        Gastos do Mês
+                      </button>
                     </div>
-                  );
-                })}
+                  </div>
+
+                  {!activeRoomList.some((room) => room.count > 0) && (
+                    <div className="mb-4 rounded-xl border border-dashed bg-[var(--bg-surface-alt)] p-5 text-center">
+                      <p className="mb-3 text-xs" style={{ color: 'var(--ink-secondary)' }}>
+                        {effectiveRoomMode === 'spending'
+                          ? 'Os lançamentos deste mês ainda não têm cômodo associado. Associe um cômodo no Livro Caixa ou visualize a Wishlist planejada.'
+                          : 'Seus planos por cômodo aparecem aqui quando você cadastrar o primeiro item.'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          effectiveRoomMode === 'spending'
+                            ? setRoomViewMode('wishlist')
+                            : state.rooms.length
+                            ? onNavigate('wishlist')
+                            : document.getElementById('room-name')?.focus()
+                        }
+                        className="retro-btn rounded-xl px-4 py-2 text-xs font-bold text-white"
+                        style={{ background: 'var(--accent-primary)' }}
+                      >
+                        {effectiveRoomMode === 'spending'
+                          ? 'Ver Planejado por Cômodo'
+                          : state.rooms.length
+                          ? 'Cadastrar desejo'
+                          : 'Criar primeiro cômodo'}
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="space-y-2.5">
+                    {activeRoomList.map((item, idx) => {
+                      const pct =
+                        item.value > 0
+                          ? Math.max(5, (item.value / activeRoomMax) * 100)
+                          : 0;
+                      const barColor = idx === 0 && item.value > 0 ? accentColor : item.color;
+                      return (
+                        <div key={item.room}>
+                          <div className="mb-1 flex items-center justify-between gap-2 text-xs">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className="h-2 w-2 rounded-full"
+                                style={{
+                                  backgroundColor:
+                                    item.value > 0 ? barColor : 'var(--border-soft)',
+                                }}
+                              />
+                              <span
+                                className="font-semibold"
+                                style={{ opacity: item.value > 0 ? 1 : 0.6 }}
+                              >
+                                {item.room}
+                              </span>
+                              <span
+                                className="font-mono text-[10px]"
+                                style={{ color: 'var(--ink-muted)' }}
+                              >
+                                ({item.count} {item.count === 1 ? 'item' : 'itens'})
+                              </span>
+                            </div>
+                            <div className="flex items-baseline gap-2 font-mono">
+                              {effectiveRoomMode === 'wishlist' &&
+                                item.pix > 0 &&
+                                item.pix < item.value && (
+                                  <span
+                                    className="text-[10px] font-semibold tabular-nums"
+                                    style={{ color: 'var(--accent-green)' }}
+                                  >
+                                    PIX {formatBRL(item.pix)}
+                                  </span>
+                                )}
+                              <span
+                                className="font-bold tabular-nums"
+                                style={{
+                                  color:
+                                    item.value > 0
+                                      ? 'var(--ink-primary)'
+                                      : 'var(--ink-muted)',
+                                }}
+                              >
+                                {formatBRL(item.value)}
+                              </span>
+                            </div>
+                          </div>
+                          <div
+                            className="h-2 w-full overflow-hidden rounded-full border"
+                            style={{
+                              borderColor:
+                                item.value > 0
+                                  ? 'var(--border-strong)'
+                                  : 'var(--border-soft)',
+                              backgroundColor: 'var(--bg-surface-alt)',
+                            }}
+                          >
+                            <div
+                              className="h-full rounded-full transition-all duration-700"
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: barColor,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+                <RoomManager rooms={state.rooms} onSave={onSaveRoom} />
               </div>
-            </div>
-            <RoomManager rooms={state.rooms} onSave={onSaveRoom} />
-          </div>
-        </SpotlightCard>
+            </SpotlightCard>
+          );
+        })()}
       </div>
 
       {/* Featured 3D Color Customizer Modal */}
@@ -1749,6 +2011,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </Modal>
       )}
 
+      </>}
       {/* Budget Settings Modal */}
       <Modal
         open={budgetModalOpen}
@@ -1792,6 +2055,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               className="retro-input w-full rounded-xl px-3.5 py-2.5 font-mono text-sm"
             />
           </div>
+          <div><label className="mb-1 block font-mono text-xs font-semibold uppercase">Meta da reserva do lar (R$)</label><CurrencyInput min={0} value={reserveGoal} onValueChange={value => setReserveGoal(value ?? 0)} className="retro-input w-full rounded-xl px-3.5 py-2.5 font-mono text-sm" /></div>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
@@ -2232,3 +2496,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     </div>
   );
 };
+
+function KpiProgress({ value, label }: { value: number; label: string }) {
+ const reduced = useReducedMotion(); const percent = Math.max(0, Math.min(100, value));
+ return <div className="mt-3"><div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="h-2 overflow-hidden rounded-full" style={{background:'var(--bg-inset)'}}><motion.div initial={{width:reduced ? percent+'%' : '0%'}} animate={{width:percent+'%'}} transition={{duration:reduced ? 0 : .65, ease:'easeOut'}} className="h-full rounded-full" style={{background:'var(--accent-primary)'}} /></div></div>;
+}

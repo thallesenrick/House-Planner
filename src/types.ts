@@ -1,10 +1,18 @@
 import type { Model3DColors, Model3DId } from './components/furniture3d/catalog';
 
-export type NavTab = 'dashboard' | 'ledger' | 'installments' | 'wishlist' | 'products';
+export type NavTab = 'dashboard' | 'cards' | 'house-bills' | 'wishlist' | 'products';
 
 export type Room = string;
 
 export type Category =
+  | 'Shopee'
+  | 'Shein'
+  | 'iFood'
+  | '99 Corridas'
+  | '99 Food'
+  | 'Uber'
+  | 'Alimentação'
+  | 'Outros'
   | 'Contas Fixas'
   | 'Mercado & Dispensa'
   | 'Eletrodomésticos'
@@ -18,9 +26,16 @@ export type Category =
 
 export type PaymentMethod = string;
 
-export type CardIssuer = 'nubank' | 'bb';
+export type CardIssuer = 'nubank' | 'bb' | 'health' | 'mei';
 
 export interface CreditCard {
+  monthlyFee?: number;
+  recurringTitle?: string;
+  billingStartMonth?: string;
+  holderName?: string;
+  memberNumber?: string;
+  network?: string;
+  planLabel?: string;
   id: string;
   name: string; // used as paymentMethod identifier
   label: string;
@@ -34,6 +49,8 @@ export interface CreditCard {
 }
 
 export interface Transaction {
+  sourceStatementKey?: string;
+  invoiceMonth?: string;
   id: string;
   date: string; // YYYY-MM-DD
   title: string;
@@ -52,6 +69,7 @@ export interface Transaction {
 }
 
 export interface InstallmentPlan {
+  invoiceEntries?: { month: string; installment: number; amount: number; date?: string; paid?: boolean }[];
   id: string;
   title: string;
   brand: string;
@@ -123,11 +141,15 @@ export interface BudgetSettings {
   monthlyIncome: number;
   monthlyHomeBudget: number;
   emergencyReserve: number;
+  reserveGoal?: number;
+  reserveHistory?: Record<string, number>;
   houseName: string;
   accentColor?: string;
   themeMode?: 'light' | 'dark';
   brandGreenApplied?: boolean;
   paletteV2Applied?: boolean;
+  brandCategoriesV1Applied?: boolean;
+  purchasedSyncV1Applied?: boolean;
 }
 
 export type WallSide = 'north' | 'south' | 'east' | 'west';
@@ -213,6 +235,12 @@ export interface CustomStore {
 }
 
 export interface CasaState {
+  entitiesSetup?: boolean;
+  fiesSetup?: boolean;
+  houseAccounts?: HouseAccount[];
+  houseBills?: HouseBill[];
+  statements?: CardStatement[];
+  cardStatementPayments?: { id: string; card: string; date: string; invoiceMonth: string; amount: number; title: string; notes: string }[];
   rooms: string[];
   settings: BudgetSettings;
   cards: CreditCard[];
@@ -222,4 +250,50 @@ export interface CasaState {
   wishlist: WishlistItem[];
   products: HomeProduct[];
   floorPlan: FloorPlanState;
+}
+
+export interface HouseAccount {
+  id: string;
+  provider: 'enel' | 'cagece' | 'mob';
+  customerCode: string;
+  defaultAmount?: number;
+  dueDay?: number;
+  notes?: string;
+}
+
+export interface HouseBill {
+  id: string;
+  accountId: string;
+  month: string;
+  amount: number;
+  dueDate: string;
+  status: 'pending' | 'paid';
+  paidAt?: string;
+  notes?: string;
+}
+
+export interface StatementLine {
+  origin?: 'manual' | 'csv';
+  appliesToInvoice?: boolean;
+  key: string;
+  date: string;
+  title: string;
+  amount: number;
+  category: Category;
+  kind: 'purchase' | 'installment' | 'payment' | 'credit';
+  installment?: number;
+  totalInstallments?: number;
+  planId?: string;
+}
+
+export interface CardStatement {
+  key: string;
+  cardId: string;
+  month: string;
+  status: 'open' | 'partial' | 'paid';
+  settledAmount?: number;
+  paidAt?: string;
+  sourceFile?: string;
+  updatedAt?: string;
+  lines: StatementLine[];
 }

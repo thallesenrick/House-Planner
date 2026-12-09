@@ -1,5 +1,6 @@
 import React from 'react';
 import { CardIssuer } from '../types';
+import { Building2, HeartPulse } from 'lucide-react';
 
 export const BANK_ISSUERS: {
   id: CardIssuer;
@@ -9,6 +10,8 @@ export const BANK_ISSUERS: {
   textColor: string;
   defaultLabel: string;
 }[] = [
+  { id: 'health', name: 'Plano de saúde', defaultColor: '#0e7490', secondaryColor: '#e0f2fe', textColor: '#164e63', defaultLabel: 'Plano de saúde' },
+  { id: 'mei', name: 'DAS MEI', defaultColor: '#0F766E', secondaryColor: '#CCFBF1', textColor: '#115E59', defaultLabel: 'DAS MEI' },
   {
     id: 'nubank',
     name: 'Nubank',
@@ -28,7 +31,7 @@ export const BANK_ISSUERS: {
 ];
 
 export function getIssuerMeta(issuer?: CardIssuer) {
-  return BANK_ISSUERS.find((b) => b.id === issuer) || BANK_ISSUERS[0];
+  return BANK_ISSUERS.find((b) => b.id === issuer) || BANK_ISSUERS.find(item => item.id === 'nubank')!;
 }
 
 export const BankLogo: React.FC<{
@@ -36,6 +39,8 @@ export const BankLogo: React.FC<{
   className?: string;
   color?: string;
 }> = ({ issuer = 'nubank', className = 'h-7 w-auto', color }) => {
+  if (issuer === 'health') return <HeartPulse className={className} color={color ?? '#0e7490'} aria-label="Plano de saúde" />;
+  if (issuer === 'mei') return <Building2 className={className} color={color ?? '#0F766E'} aria-label="DAS MEI" />;
   if (issuer === 'bb') {
     const fill = color || '#F7D117';
     return (
