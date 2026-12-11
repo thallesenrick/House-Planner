@@ -47,8 +47,8 @@ export const StoreLogoIcon: React.FC<{
   const key = normalizeStore(store);
   const boxClass =
     size === 'xs'
-      ? 'h-4 w-4 rounded-[4px] text-[9px]'
-      : 'h-5 w-5 rounded-[5px] text-[10px]';
+      ? 'h-4 w-4 rounded-[5px] text-[9px]'
+      : 'h-5 w-5 rounded-[6px] text-[10px]';
 
   // Custom user-added store (live preview override OR registered custom store)
   const matchedCustom =
@@ -251,10 +251,9 @@ export const StoreLogoIcon: React.FC<{
   // Generic fallback badge
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center border font-mono font-bold ${boxClass}`}
+      className={`inline-flex shrink-0 items-center justify-center font-semibold ${boxClass}`}
       style={{
-        borderColor: 'var(--border-strong)',
-        backgroundColor: 'var(--bg-surface-alt)',
+        backgroundColor: 'var(--bg-inset)',
         color: 'var(--ink-secondary)',
       }}
       title={store || 'Loja'}

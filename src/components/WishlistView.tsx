@@ -1,6 +1,8 @@
 import { CurrencyInput } from './CurrencyInput';
+import { PageHeader } from './PageHeader';
 import { CategoryBadge } from './CategoryBadge';
 import React, { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   CheckCircle2,
   Edit3,
@@ -25,14 +27,16 @@ import {
   WishlistStatus,
 } from '../types';
 import { CATEGORIES } from '../data/seed';
-import { AnimatedListItem, BlurText, CountUp, SpotlightCard } from './reactbits';
+import { AnimatedListItem, CountUp, SpotlightCard } from './reactbits';
 import { formatBRL, ROOM_BADGE_COLORS } from '../utils/format';
 import { Modal } from './Modal';
-import { Furniture3DThumb, Model3DPicker } from './furniture3d';
+import { ProductVisual } from './ProductVisual';
+import { ProductVisualPicker } from './ProductVisualPicker';
 import { StoreBadge } from './StoreBadge';
 import { StoreSelect } from './StoreSelect';
 import { StatusBadge } from './StatusBadge';
 import { WISHLIST_STATUS_OPTIONS } from '../utils/status';
+import { usePrivacy } from '../contexts/PrivacyContext';
 
 interface WishlistViewProps {
   wishlist: WishlistItem[];
@@ -75,10 +79,10 @@ const emptyWish = (): Omit<WishlistItem, 'id' | 'createdAt'> => ({
 
 // Status labels and colors are unified via StatusBadge & src/utils/status.ts
 
-const PRIORITY_LABELS: Record<WishlistPriority, { label: string; short: string; bg: string }> = {
-  alta: { label: 'Prioridade Alta', short: 'ALTA', bg: '#e05a2b' },
-  media: { label: 'Prioridade Média', short: 'MÉDIO', bg: '#d4941e' },
-  baixa: { label: 'Prioridade Baixa', short: 'BAIXA', bg: '#2c5aa0' },
+const PRIORITY_LABELS: Record<WishlistPriority, { label: string; short: string; color: string; bg: string }> = {
+  alta: { label: 'Prioridade Alta', short: 'Alta', color: '#ff3b30', bg: 'rgba(255, 59, 48, 0.12)' },
+  media: { label: 'Prioridade Média', short: 'Média', color: '#ff9500', bg: 'rgba(255, 149, 0, 0.13)' },
+  baixa: { label: 'Prioridade Baixa', short: 'Baixa', color: '#007aff', bg: 'rgba(0, 122, 255, 0.12)' },
 };
 
 export const WishlistView: React.FC<WishlistViewProps> = ({
@@ -93,7 +97,8 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
   onDelete,
   onConvertToPurchase,
 }) => {
-  const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+  const { mask } = usePrivacy();
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>('cards');
   const [search, setSearch] = useState('');
   const [roomFilter, setRoomFilter] = useState<string>('all');
   const [priorityFilter, setPriorityFilter] = useState<string>('all');
@@ -161,6 +166,7 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
       brand: w.brand,
       store: w.store,
       productUrl: w.productUrl,
+      imageUrl: w.imageUrl,
       estimatedPrice: w.estimatedPrice,
       targetPrice: w.targetPrice,
       room: w.room,
@@ -206,313 +212,279 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight">
-            <BlurText text="Wishlist da Casa" />
-          </h1>
-          <p className="mt-1 text-sm" style={{ color: 'var(--ink-secondary)' }}>
-            Seus itens planejados com valor no PIX, valor total, links diretos e conversão em compra ou parcelamento com 1 clique.
-          </p>
-        </div>
-
+    <div className="collection-view wishlist-view space-y-6">
+      {/* Apple Large Header */}
+      <PageHeader eyebrow="Espaço para seus planos" title="Desejos" subtitle="As próximas peças da sua casa começam aqui.">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="glass-pill inline-flex rounded-full p-1">
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-bold transition-colors"
-              style={{
-                backgroundColor: viewMode === 'table' ? 'var(--accent-primary)' : 'transparent',
-                color: viewMode === 'table' ? '#ffffff' : 'var(--ink-secondary)',
-              }}
-            >
-              <Table2 className="h-3.5 w-3.5" />
-              Planilha
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('cards')}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-bold transition-colors"
-              style={{
-                backgroundColor: viewMode === 'cards' ? 'var(--accent-primary)' : 'transparent',
-                color: viewMode === 'cards' ? '#ffffff' : 'var(--ink-secondary)',
-              }}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              Fichas
-            </button>
+          <div className="wallet-workspace-tabs" role="tablist" aria-label="Modo de exibição">
+            {([
+              { id: 'table', label: 'Lista', icon: Table2 },
+              { id: 'cards', label: 'Galeria', icon: LayoutGrid },
+            ] as const).map((opt) => {
+              const Icon = opt.icon;
+              const active = viewMode === opt.id;
+              return (
+                <button key={opt.id} type="button" role="tab" aria-selected={active} onClick={() => setViewMode(opt.id)} data-active={active}>
+                  {active && <motion.span layoutId="wishlist-view-tab-indicator" className="wallet-tab-indicator" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           <button
             type="button"
             onClick={openNew}
-            className="retro-btn inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-bold text-white"
-            style={{ backgroundColor: 'var(--accent-primary)' }}
+            className="btn-shimmer inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2.5 text-[12.5px] font-semibold text-white"
           >
             <Plus className="h-4 w-4" />
-            Adicionar à Wishlist
+            Adicionar item
           </button>
         </div>
-      </div>
+      </PageHeader>
 
-      {/* Stats */}
+      {/* Apple Health-Style KPI Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <SpotlightCard className="p-5">
+        <SpotlightCard interactive={false} className="p-5">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] uppercase" style={{ color: 'var(--ink-secondary)' }}>
+            <span className="text-[12.5px] font-medium" style={{ color: 'var(--ink-secondary)' }}>
               Total da Wishlist (Prazo)
             </span>
             <span
-              className="flex h-8 w-8 items-center justify-center rounded-lg border"
+              className="flex h-8 w-8 items-center justify-center rounded-full"
               style={{
-                borderColor: 'var(--accent-border-30)',
-                backgroundColor: 'var(--accent-tint-10)',
+                backgroundColor: 'var(--accent-tint-15)',
                 color: 'var(--accent-primary)',
               }}
             >
               <Heart className="h-4 w-4" />
             </span>
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold">
+          <div className="mt-2.5 font-display text-[26px] font-semibold tracking-[-0.03em] tabular-nums">
             <CountUp to={stats.totalEstimated} currency />
           </div>
-          <p className="mt-1 font-mono text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+          <p className="mt-1 text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
             {stats.activeCount} item(ns) planejado(s)
           </p>
         </SpotlightCard>
 
-        <SpotlightCard className="p-5">
+        <SpotlightCard interactive={false} className="p-5">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] uppercase" style={{ color: 'var(--ink-secondary)' }}>
+            <span className="text-[12.5px] font-medium" style={{ color: 'var(--ink-secondary)' }}>
               Total no PIX
             </span>
             <span
-              className="flex h-8 w-8 items-center justify-center rounded-lg border"
+              className="flex h-8 w-8 items-center justify-center rounded-full"
               style={{
-                borderColor: 'var(--accent-border-30)',
-                backgroundColor: 'var(--accent-tint-10)',
-                color: 'var(--accent-primary)',
+                backgroundColor: 'rgba(52, 199, 89, 0.14)',
+                color: 'var(--accent-green)',
               }}
             >
               <Tag className="h-4 w-4" />
             </span>
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold" style={{ color: 'var(--accent-green)' }}>
+          <div
+            className="mt-2.5 font-display text-[26px] font-semibold tracking-[-0.03em] tabular-nums"
+            style={{ color: 'var(--accent-green)' }}
+          >
             <CountUp to={stats.totalPix} currency />
           </div>
-          <p className="mt-1 font-mono text-[11px]" style={{ color: 'var(--accent-green)' }}>
-            Economia no PIX: {formatBRL(stats.potentialSaving)}
+          <p className="mt-1 text-[11.5px] font-medium" style={{ color: 'var(--accent-green)' }}>
+            Economia no PIX: {mask(formatBRL(stats.potentialSaving))}
           </p>
         </SpotlightCard>
 
-        <SpotlightCard className="p-5">
+        <SpotlightCard interactive={false} className="p-5">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] uppercase" style={{ color: 'var(--ink-secondary)' }}>
+            <span className="text-[12.5px] font-medium" style={{ color: 'var(--ink-secondary)' }}>
               Alta Prioridade
             </span>
             <span
-              className="flex h-8 w-8 items-center justify-center rounded-lg border"
+              className="flex h-8 w-8 items-center justify-center rounded-full"
               style={{
-                borderColor: 'var(--accent-border-30)',
-                backgroundColor: 'var(--accent-tint-10)',
-                color: 'var(--accent-primary)',
+                backgroundColor: 'rgba(255, 59, 48, 0.12)',
+                color: '#ff3b30',
               }}
             >
               <Sparkles className="h-4 w-4" />
             </span>
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold" style={{ color: 'var(--accent-primary)' }}>
+          <div className="mt-2.5 font-display text-[26px] font-semibold tracking-[-0.03em] tabular-nums">
             {stats.highPriorityCount} {stats.highPriorityCount === 1 ? 'item' : 'itens'}
           </div>
-          <p className="mt-1 font-mono text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+          <p className="mt-1 text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
             No topo da fila para comprar
           </p>
         </SpotlightCard>
       </div>
 
-      {/* Filters */}
-      <SpotlightCard interactive={false} className="p-4">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-          <div className="relative md:col-span-5">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
-              style={{ color: 'var(--ink-muted)' }}
-            />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por ID (C-001), item, marca, loja..."
-              className="retro-input w-full rounded-xl py-2 pr-3 pl-9 text-xs"
-            />
-          </div>
-          <div className="md:col-span-2">
-            <select
-              value={roomFilter}
-              onChange={(e) => setRoomFilter(e.target.value)}
-              className="retro-input w-full rounded-xl px-3 py-2 text-xs"
-            >
-              <option value="all">Todos Cômodos</option>
-              {rooms.map((r) => (
-                <option key={r} value={r}>{r}</option>
-              ))}
-            </select>
-          </div>
-          <div className="md:col-span-2">
-            <select
-              value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value)}
-              className="retro-input w-full rounded-xl px-3 py-2 text-xs"
-            >
-              <option value="all">Todas Prioridades</option>
-              <option value="alta">Alta</option>
-              <option value="media">Média</option>
-              <option value="baixa">Baixa</option>
-            </select>
-          </div>
-          <div className="md:col-span-3">
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="retro-input w-full rounded-xl px-3 py-2 text-xs"
-            >
-              <option value="active">Apenas Ativos</option>
-              <option value="all">Todos (incl. Comprados)</option>
-              {WISHLIST_STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
+      {/* Apple Borderless Search & Filter Bar */}
+      <div className="apple-filter-dock grid grid-cols-1 gap-2.5 md:grid-cols-12">
+        <div className="relative md:col-span-5">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2"
+            style={{ color: 'var(--ink-muted)' }}
+          />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por ID, item, marca ou loja..."
+            className="apple-search-field w-full py-2.5 pr-4 pl-10 text-[13px]"
+          />
         </div>
-      </SpotlightCard>
+        <div className="md:col-span-2">
+          <select
+            value={roomFilter}
+            onChange={(e) => setRoomFilter(e.target.value)}
+            className="apple-select-pill w-full px-3.5 py-2.5 text-[12.5px] font-medium"
+          >
+            <option value="all">Todos cômodos</option>
+            {rooms.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="md:col-span-2">
+          <select
+            value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value)}
+            className="apple-select-pill w-full px-3.5 py-2.5 text-[12.5px] font-medium"
+          >
+            <option value="all">Todas prioridades</option>
+            <option value="alta">Alta</option>
+            <option value="media">Média</option>
+            <option value="baixa">Baixa</option>
+          </select>
+        </div>
+        <div className="md:col-span-3">
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="apple-select-pill w-full px-3.5 py-2.5 text-[12.5px] font-medium"
+          >
+            <option value="active">Apenas ativos</option>
+            <option value="all">Todos (incl. Comprados)</option>
+            {WISHLIST_STATUS_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
 
-      {/* Table Mode (Spreadsheet) OR Cards Mode */}
+      {/* Apple Data Table OR Apple Store Cards */}
       {viewMode === 'table' ? (
         <SpotlightCard interactive={false} className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
+            <table className="apple-table">
               <thead>
-                    <tr
-                      className="border-b font-mono text-[11px] uppercase"
-                      style={{
-                        borderColor: 'var(--border-soft)',
-                        backgroundColor: 'var(--accent-tint-06)',
-                        color: 'var(--ink-primary)',
-                      }}
-                    >
-                  <th className="px-3.5 py-3">ID</th>
-                  <th className="px-2 py-3 text-center">3D</th>
-                  <th className="px-3.5 py-3">Cômodo</th>
-                  <th className="px-3.5 py-3">Loja</th>
-                  <th className="px-3.5 py-3">Descrição / Marca</th>
-                  <th className="px-3 py-3 text-center">Qtd</th>
-                  <th className="px-3.5 py-3 text-right">Valor PIX</th>
-                  <th className="px-3.5 py-3 text-right">Valor Total</th>
-                  <th className="px-3 py-3">Prioridade</th>
-                  <th className="px-3 py-3">Status</th>
-                  <th className="px-3.5 py-3 text-right">Ações</th>
+                <tr>
+                  <th>ID</th>
+                  <th className="text-center">3D</th>
+                  <th>Cômodo</th>
+                  <th>Loja</th>
+                  <th>Produto</th>
+                  <th className="text-center">Qtd</th>
+                  <th className="text-right">Valor PIX</th>
+                  <th className="text-right">Valor Total</th>
+                  <th>Prioridade</th>
+                  <th>Status</th>
+                  <th className="text-right">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y" style={{ borderColor: 'var(--border-soft)' }}>
+              <tbody>
                 {filtered.map((item) => {
                   const prio = PRIORITY_LABELS[item.priority];
                   return (
-                    <tr
-                      key={item.id}
-                      className="transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.03]"
-                    >
-                      <td className="whitespace-nowrap px-3.5 py-3 font-mono text-[11px] font-bold" style={{ color: 'var(--ink-secondary)' }}>
+                    <tr key={item.id}>
+                      <td className="whitespace-nowrap text-[12px] font-medium tabular-nums" style={{ color: 'var(--ink-muted)' }}>
                         {item.code || '—'}
                       </td>
-                      <td className="px-2 py-2">
+                      <td>
                         <div className="flex justify-center">
-                          <Furniture3DThumb
-                            modelId={item.model3d}
+                          <ProductVisual
+                            imageUrl={item.imageUrl}
+                        modelId={item.model3d}
                             colors={item.model3dColors}
-                            onColorsChange={(model3dColors) =>
-                              onUpdate(item.id, { model3dColors })
-                            }
+                            onColorsChange={(model3dColors) => onUpdate(item.id, { model3dColors })}
                             size="sm"
                             title={item.title}
                           />
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-3.5 py-3">
+                      <td className="whitespace-nowrap">
                         <span
-                          className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold"
-                          style={{
-                            borderColor: 'var(--border-strong)',
-                            backgroundColor: 'var(--bg-surface-alt)',
-                          }}
+                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
+                          style={{ backgroundColor: 'var(--bg-surface-alt)' }}
                         >
                           <span
                             className="h-1.5 w-1.5 rounded-full"
-                            style={{ backgroundColor: ROOM_BADGE_COLORS[item.room] }}
+                            style={{ backgroundColor: ROOM_BADGE_COLORS[item.room] || 'var(--accent-primary)' }}
                           />
                           {item.room}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3.5 py-3 font-medium">
+                      <td className="whitespace-nowrap text-[12.5px] font-medium">
                         {item.productUrl ? (
                           <a
                             href={item.productUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 underline decoration-dotted underline-offset-2 hover:opacity-80"
+                            className="inline-flex items-center gap-1.5 transition-opacity hover:opacity-75"
                             style={{ color: 'var(--accent-blue)' }}
                           >
                             <StoreBadge store={item.store} size="sm" />
-                            <ExternalLink className="h-3 w-3 shrink-0" />
+                            <ExternalLink className="h-3 w-3 shrink-0 opacity-75" />
                           </a>
                         ) : (
                           <StoreBadge store={item.store} size="sm" />
                         )}
                       </td>
-                      <td className="max-w-xs px-3.5 py-3">
-                        <div className="font-semibold leading-snug">{item.title}</div>
-                        <div className="font-mono text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                          {item.brand} · <CategoryBadge category={item.category} />
+                      <td className="max-w-xs">
+                        <div title={item.title} className="line-clamp-2 max-w-[260px] overflow-hidden break-words font-semibold leading-snug">{item.title.replace(/https?:\/\/\S+/g, '').trim() || item.title}</div>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                          <span>{item.brand}</span>
+                          <span>·</span>
+                          <CategoryBadge category={item.category} />
                         </div>
                       </td>
-                      <td className="px-3 py-3 text-center font-mono font-bold">
-                        {item.quantity ?? 1}
-                      </td>
+                      <td className="text-center font-semibold tabular-nums">{item.quantity ?? 1}</td>
                       <td
-                        className="whitespace-nowrap px-3.5 py-3 text-right font-mono font-bold tabular-nums"
+                        className="whitespace-nowrap text-right font-semibold tabular-nums"
                         style={{ color: 'var(--accent-green)' }}
                       >
-                        {formatBRL(item.targetPrice ?? item.estimatedPrice)}
+                        {mask(formatBRL(item.targetPrice ?? item.estimatedPrice))}
                       </td>
-                      <td className="whitespace-nowrap px-3.5 py-3 text-right font-mono font-bold tabular-nums">
-                        {formatBRL(item.estimatedPrice)}
+                      <td className="whitespace-nowrap text-right font-semibold tabular-nums">
+                        {mask(formatBRL(item.estimatedPrice))}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3">
+                      <td className="whitespace-nowrap">
                         <span
-                          className="rounded-md px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-white"
-                          style={{ backgroundColor: prio.bg }}
+                          className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                          style={{ backgroundColor: prio.bg, color: prio.color }}
                         >
                           {prio.short}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3">
+                      <td className="whitespace-nowrap">
                         <StatusBadge status={item.status} />
                       </td>
-                      <td className="whitespace-nowrap px-3.5 py-3 text-right">
+                      <td className="whitespace-nowrap text-right">
                         <div className="inline-flex items-center gap-1">
                           {item.status !== 'comprado' && (
                             <button
                               type="button"
                               onClick={() => openBuyModal(item)}
                               title="Marcar como comprado / parcelar"
-                              className="cursor-pointer rounded-lg border px-2 py-1 font-mono text-[10px] font-bold text-white hover:opacity-90"
+                              className="cursor-pointer rounded-full px-3 py-1.5 text-[11.5px] font-semibold transition-transform active:scale-95"
                               style={{
-                                borderColor: 'var(--border-strong)',
-                                backgroundColor: 'var(--accent-green)',
+                                backgroundColor: 'rgba(52, 199, 89, 0.14)',
+                                color: 'var(--accent-green)',
                               }}
                             >
                               Comprar
@@ -521,8 +493,7 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
                           <button
                             type="button"
                             onClick={() => openEdit(item)}
-                            className="cursor-pointer rounded-lg border p-1.5 hover:bg-black/5"
-                            style={{ borderColor: 'var(--border-soft)' }}
+                            className="apple-icon-btn"
                             aria-label="Editar"
                           >
                             <Edit3 className="h-3.5 w-3.5" />
@@ -530,8 +501,7 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onDelete(item.id)}
-                            className="cursor-pointer rounded-lg border p-1.5 hover:bg-red-500/10"
-                            style={{ borderColor: 'var(--border-soft)', color: 'var(--accent-berry)' }}
+                            className="apple-icon-btn apple-icon-btn-danger"
                             aria-label="Excluir"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -541,30 +511,26 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
                     </tr>
                   );
                 })}
+                {filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={11} className="py-12 text-center text-[13px]" style={{ color: 'var(--ink-muted)' }}>
+                      Nenhum item encontrado com os filtros selecionados.
+                    </td>
+                  </tr>
+                )}
               </tbody>
               <tfoot>
-                <tr
-                  className="border-t-[1.5px] font-mono text-xs font-bold"
-                  style={{
-                    borderColor: 'var(--border-strong)',
-                    backgroundColor: 'var(--accent-tint-10)',
-                  }}
-                >
-                  <td colSpan={5} className="px-3.5 py-3 uppercase">
-                    TOTAL ({filtered.length} itens)
+                <tr>
+                  <td colSpan={5}>Total ({filtered.length} itens)</td>
+                  <td className="text-center tabular-nums">{filteredTotals.qty}</td>
+                  <td className="whitespace-nowrap text-right tabular-nums" style={{ color: 'var(--accent-green)' }}>
+                    {mask(formatBRL(filteredTotals.pix))}
                   </td>
-                  <td className="px-3 py-3 text-center tabular-nums">{filteredTotals.qty}</td>
-                  <td
-                    className="whitespace-nowrap px-3.5 py-3 text-right tabular-nums"
-                    style={{ color: 'var(--accent-green)' }}
-                  >
-                    {formatBRL(filteredTotals.pix)}
+                  <td className="whitespace-nowrap text-right tabular-nums">
+                    {mask(formatBRL(filteredTotals.total))}
                   </td>
-                  <td className="whitespace-nowrap px-3.5 py-3 text-right tabular-nums">
-                    {formatBRL(filteredTotals.total)}
-                  </td>
-                  <td colSpan={3} className="px-3.5 py-3 text-right text-[11px]" style={{ color: 'var(--accent-green)' }}>
-                    Economia PIX: {formatBRL(Math.max(0, filteredTotals.total - filteredTotals.pix))}
+                  <td colSpan={3} className="text-right text-[12px]" style={{ color: 'var(--accent-green)' }}>
+                    Economia PIX: {mask(formatBRL(Math.max(0, filteredTotals.total - filteredTotals.pix)))}
                   </td>
                 </tr>
               </tfoot>
@@ -572,32 +538,30 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
           </div>
         </SpotlightCard>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="wish-gallery">
           {filtered.map((item, idx) => {
             const prio = PRIORITY_LABELS[item.priority];
+            const displayTitle = item.title.replace(/https?:\/\/\S+/g, '').trim() || item.title;
             return (
               <AnimatedListItem key={item.id} index={idx}>
-                <SpotlightCard className="flex h-full flex-col justify-between p-5">
+                <SpotlightCard className="wish-card flex h-full flex-col justify-between">
                   <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="wish-card-badges flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         {item.code && (
                           <span
-                            className="rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold"
+                            className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums"
                             style={{
-                              borderColor: 'var(--border-strong)',
                               backgroundColor: 'var(--bg-surface-alt)',
+                              color: 'var(--ink-secondary)',
                             }}
                           >
                             {item.code}
                           </span>
                         )}
                         <span
-                          className="rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-white"
-                          style={{
-                            borderColor: 'var(--border-strong)',
-                            backgroundColor: prio.bg,
-                          }}
+                          className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                          style={{ backgroundColor: prio.bg, color: prio.color }}
                         >
                           {prio.short}
                         </span>
@@ -605,91 +569,95 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
                       <StatusBadge status={item.status} />
                     </div>
 
-                    <div className="my-3">
-                      <Furniture3DThumb
+                    <div className="wish-card-media overflow-hidden rounded-2xl">
+                      <ProductVisual
+                        imageUrl={item.imageUrl}
                         modelId={item.model3d}
                         colors={item.model3dColors}
-                        onColorsChange={(model3dColors) =>
-                          onUpdate(item.id, { model3dColors })
-                        }
+                        onColorsChange={(model3dColors) => onUpdate(item.id, { model3dColors })}
                         size="banner"
+                        className="wish-card-preview"
                         title={item.title}
                       />
                     </div>
 
-                    <h3 className="mt-2 font-display text-base font-bold leading-snug">
-                      {item.title}
+                    <h3 title={item.title} className="wish-card-title font-display font-semibold tracking-tight">
+                      {displayTitle}
                     </h3>
 
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-                      <span className="font-semibold">{item.brand}</span>
-                      <span>•</span>
+                    <div
+                      className="wish-card-meta mt-1.5 flex items-center gap-1.5 text-[11px]"
+                      style={{ color: 'var(--ink-secondary)' }}
+                    >
+                      <span className="truncate font-medium" title={item.brand}>{item.brand}</span>
+                      <span>·</span>
                       <StoreBadge store={item.store} size="xs" />
-                      <span>•</span>
-                      <span className="inline-flex items-center gap-1">
+                      <span>·</span>
+                      <span className="wish-card-room inline-flex items-center gap-1.5" title={item.room}>
                         <span
                           className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: ROOM_BADGE_COLORS[item.room] }}
+                          style={{ backgroundColor: ROOM_BADGE_COLORS[item.room] || 'var(--accent-primary)' }}
                         />
                         {item.room}
                       </span>
                       {(item.quantity ?? 1) > 1 && (
                         <>
-                          <span>•</span>
-                          <span className="font-bold">Qtd: {item.quantity}</span>
+                          <span>·</span>
+                          <span className="font-semibold">Qtd {item.quantity}</span>
                         </>
                       )}
                     </div>
 
-                    <div
-                      className="mt-4 flex items-baseline justify-between rounded-xl border p-3"
-                      style={{
-                        borderColor: 'var(--border-strong)',
-                        backgroundColor: 'var(--accent-tint-15)',
-                      }}
-                    >
+                    {/* Apple Neutral Inset Spec Strip */}
+                    <div className="wish-card-prices flex items-baseline justify-between">
                       <div>
-                        <span className="block font-mono text-[10px] uppercase" style={{ color: 'var(--accent-green)' }}>
-                          Valor PIX
+                        <span className="block text-[11px] font-medium" style={{ color: 'var(--ink-muted)' }}>
+                          No PIX
                         </span>
-                        <span className="font-mono text-lg font-bold tabular-nums" style={{ color: 'var(--accent-green)' }}>
-                          {formatBRL(item.targetPrice ?? item.estimatedPrice)}
+                        <span
+                          className="font-display text-[17px] font-semibold tracking-tight tabular-nums"
+                          style={{ color: 'var(--accent-green)' }}
+                        >
+                          {mask(formatBRL(item.targetPrice ?? item.estimatedPrice))}
                         </span>
                       </div>
                       <div className="text-right">
-                        <span className="block font-mono text-[10px] uppercase" style={{ color: 'var(--ink-muted)' }}>
-                          Valor Total
+                        <span className="block text-[11px] font-medium" style={{ color: 'var(--ink-muted)' }}>
+                          A prazo
                         </span>
-                        <span className="font-mono text-sm font-bold tabular-nums">
-                          {formatBRL(item.estimatedPrice)}
+                        <span className="text-[14.5px] font-semibold tabular-nums">
+                          {mask(formatBRL(item.estimatedPrice))}
                         </span>
                       </div>
                     </div>
 
                     {item.notes && (
-                      <p className="mt-3 text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+                      <p title={item.notes} className="wish-card-note mt-2 text-[11px] leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
                         {item.notes}
                       </p>
                     )}
                   </div>
 
                   <div
-                    className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3.5"
+                    className="wish-card-actions flex items-center justify-between gap-1 border-t"
                     style={{ borderColor: 'var(--border-soft)' }}
                   >
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-1">
                       {item.status !== 'comprado' ? (
                         <button
                           type="button"
                           onClick={() => openBuyModal(item)}
-                          className="retro-btn inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[11px] font-bold text-white"
-                          style={{ backgroundColor: 'var(--accent-green)' }}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-transform active:scale-95"
+                          style={{ backgroundColor: 'rgba(52, 199, 89, 0.15)', color: 'var(--accent-green)' }}
                         >
                           <ShoppingBag className="h-3.5 w-3.5" />
                           Comprar
                         </button>
                       ) : (
-                        <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold" style={{ color: 'var(--accent-green)' }}>
+                        <span
+                          className="inline-flex items-center gap-1 text-[12px] font-semibold"
+                          style={{ color: 'var(--accent-green)' }}
+                        >
                           <CheckCircle2 className="h-3.5 w-3.5" /> Adquirido
                         </span>
                       )}
@@ -698,20 +666,18 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
                           href={item.productUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] font-semibold hover:opacity-80"
-                          style={{ borderColor: 'var(--border-strong)' }}
+                          className="apple-pill-secondary px-3 py-1.5 text-[11.5px]"
                         >
                           Loja <ExternalLink className="h-3 w-3" />
                         </a>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-0.5">
                       <button
                         type="button"
                         onClick={() => openEdit(item)}
-                        className="cursor-pointer rounded-lg border p-1.5 hover:bg-black/5"
-                        style={{ borderColor: 'var(--border-soft)' }}
+                        className="apple-icon-btn"
                         aria-label="Editar desejo"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
@@ -719,8 +685,7 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onDelete(item.id)}
-                        className="cursor-pointer rounded-lg border p-1.5 hover:bg-red-500/10"
-                        style={{ borderColor: 'var(--border-soft)', color: 'var(--accent-berry)' }}
+                        className="apple-icon-btn apple-icon-btn-danger"
                         aria-label="Remover desejo"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -739,12 +704,14 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editingId ? 'Editar Item da Wishlist' : 'Novo Item na Wishlist'}
-        subtitle="Guarde código, link, marca, loja, valor PIX, valor total, modelo 3D e cores personalizadas"
+        subtitle="Uma foto, um desejo. Organize os detalhes no seu ritmo."
         maxWidthClass="max-w-5xl"
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {!rooms.length && <div className="bg-[var(--bg-surface-alt)] rounded-xl border border-dashed p-4 text-sm"><p>Crie um c?modo antes de cadastrar este registro.</p><button type="button" className="retro-btn mt-3 rounded-lg px-3 py-2 font-bold" onClick={onManageRooms}>Cadastrar c?modo na dashboard</button></div>}
-          <Model3DPicker
+        <form onSubmit={handleSubmit} className="product-editor space-y-4">
+          {!rooms.length && <div className="bg-[var(--bg-surface-alt)] rounded-xl border border-dashed p-4 text-sm"><p>Crie um cômodo antes de cadastrar este registro.</p><button type="button" className="retro-btn mt-3 rounded-lg px-3 py-2 font-bold" onClick={onManageRooms}>Criar ambiente</button></div>}
+          <ProductVisualPicker
+            imageUrl={form.imageUrl}
+            onImageChange={(imageUrl) => setForm((f) => ({ ...f, imageUrl }))}
             value={form.model3d || 'decoracao'}
             colors={form.model3dColors}
             onChange={(model3d) => setForm((f) => ({ ...f, model3d }))}
@@ -795,10 +762,9 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block font-mono text-[11px] font-semibold uppercase">
-                Marca *
+                Marca
               </label>
               <input
-                required
                 type="text"
                 value={form.brand}
                 onChange={(e) => setForm((f) => ({ ...f, brand: e.target.value }))}
@@ -966,9 +932,10 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
       >
         {buyTarget && (
           <form onSubmit={handleConfirmPurchase} className="space-y-4">
-            {buyTarget.model3d && (
+            {(buyTarget.imageUrl || buyTarget.model3d) && (
               <div className="flex items-center gap-3 rounded-xl border p-2.5" style={{ borderColor: 'var(--border-soft)', backgroundColor: 'var(--bg-surface-alt)' }}>
-                <Furniture3DThumb
+                <ProductVisual
+                  imageUrl={buyTarget.imageUrl}
                   modelId={buyTarget.model3d}
                   colors={buyTarget.model3dColors}
                   size="md"

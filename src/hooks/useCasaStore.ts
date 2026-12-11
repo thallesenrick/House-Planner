@@ -1,3 +1,5 @@
+import productPhotos from '../data/productPhotos.json';
+import { getGradientPreset } from '../data/appearance';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   CasaState,
@@ -45,12 +47,27 @@ function buildProductFromWishlist(wish: WishlistItem): HomeProduct {
     status: 'em_uso',
     rating: 5,
     notes: wish.notes,
+    imageUrl: wish.imageUrl,
     model3d: wish.model3d,
     model3dColors: wish.model3dColors,
   };
 }
 
 function hydrateAndMigrate(parsed: CasaState | null): CasaState {
+  const photos = productPhotos as Record<string, { imageUrl: string; sourceUrl: string; remoteImageUrl?: string }>;
+  if (parsed) {
+    const wishlist = (parsed.wishlist || []).map(w => {
+      const photo = photos[w.id];
+      if (!photo || (w.imageUrl !== undefined && w.imageUrl !== w.productUrl && w.imageUrl !== photo.remoteImageUrl)) return w;
+      return { ...w, imageUrl: photo.imageUrl };
+    });
+    const products = (parsed.products || []).map(p => {
+      if (p.imageUrl !== undefined) return p;
+      const wish = wishlist.find(w => p.id === `prod-from-${w.id}` || (p.productUrl && p.productUrl === w.productUrl) || p.name === w.title);
+      return wish?.imageUrl ? { ...p, imageUrl: wish.imageUrl } : p;
+    });
+    parsed = { ...parsed, wishlist, products };
+  }
   if (!parsed || !Array.isArray(parsed.transactions) || !parsed.settings) {
     return initializeEntities(INITIAL_STATE);
   }
@@ -152,9 +169,8 @@ function hydrateAndMigrate(parsed: CasaState | null): CasaState {
     settings: {
       ...INITIAL_STATE.settings,
       ...parsed.settings,
-      accentColor: needsPaletteV2Migration
-        ? '#16A34A'
-        : parsed.settings.accentColor || '#16A34A',
+      accentColor: getGradientPreset(parsed.settings?.accentGradient).color,
+      accentGradient: getGradientPreset(parsed.settings?.accentGradient).id,
       brandGreenApplied: true,
       paletteV2Applied: true,
       brandCategoriesV1Applied: true,
@@ -436,6 +452,7 @@ export function useCasaStore() {
         brand: target.brand,
         store: target.store,
         installmentRef: `${nextPaid}/${target.totalInstallments}`,
+        imageUrl: target.imageUrl,
         model3d: target.model3d,
         model3dColors: target.model3dColors,
       };
@@ -540,6 +557,7 @@ export function useCasaStore() {
             startDate: today,
             dueDay: matchedCard?.dueDay ?? 10,
             notes: wish.notes,
+            imageUrl: wish.imageUrl,
             model3d: wish.model3d,
             model3dColors: wish.model3dColors,
           });
@@ -557,6 +575,7 @@ export function useCasaStore() {
             brand: wish.brand,
             store: wish.store,
             notes: wish.notes,
+            imageUrl: wish.imageUrl,
             model3d: wish.model3d,
             model3dColors: wish.model3dColors,
           });
@@ -580,6 +599,7 @@ export function useCasaStore() {
             status: 'em_entrega',
             rating: 5,
             notes: wish.notes,
+            imageUrl: wish.imageUrl,
             model3d: wish.model3d,
             model3dColors: wish.model3dColors,
           });
@@ -627,6 +647,7 @@ export function useCasaStore() {
             startDate: product.purchaseDate,
             dueDay: matchedCard?.dueDay ?? 10,
             notes: product.notes,
+            imageUrl: product.imageUrl,
             model3d: product.model3d,
             model3dColors: product.model3dColors,
           });
@@ -644,6 +665,7 @@ export function useCasaStore() {
             brand: product.brand,
             store: product.store,
             notes: product.notes,
+            imageUrl: product.imageUrl,
             model3d: product.model3d,
             model3dColors: product.model3dColors,
           });

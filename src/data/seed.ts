@@ -1,4 +1,5 @@
 import type { CasaState, Category, CreditCard, FloorPlanState } from '../types';
+import { BRAND_APPEARANCE } from './appearance';
 
 export const CATEGORIES: Category[] = [
   'Shopee', 'Shein', 'iFood', '99 Corridas', '99 Food',
@@ -8,14 +9,14 @@ export const CATEGORIES: Category[] = [
 ];
 
 export const ACCENT_PRESETS = [
-  { label: 'Verde (Padrão)', value: '#16A34A' },
-  { label: 'Azul', value: '#2563EB' },
-  { label: 'Violeta', value: '#7C3AED' },
-  { label: 'Rosa', value: '#DB2777' },
-  { label: 'Vermelho', value: '#DC2626' },
-  { label: 'Laranja', value: '#EA580C' },
-  { label: 'Âmbar', value: '#D97706' },
-  { label: 'Turquesa', value: '#0D9488' },
+  { label: 'Azul Apple (Padrão)', value: '#007AFF' },
+  { label: 'Verde', value: '#34C759' },
+  { label: 'Índigo', value: '#5856D6' },
+  { label: 'Roxo', value: '#AF52DE' },
+  { label: 'Rosa', value: '#FF2D55' },
+  { label: 'Vermelho', value: '#FF3B30' },
+  { label: 'Laranja', value: '#FF9500' },
+  { label: 'Ciano', value: '#30B0C7' },
 ];
 
 export const CARD_COLORS = [
@@ -43,7 +44,8 @@ export const INITIAL_STATE: CasaState = {
     monthlyIncome: 0,
     monthlyHomeBudget: 0,
     emergencyReserve: 0,
-    accentColor: '#16A34A',
+    accentColor: BRAND_APPEARANCE.color,
+    accentGradient: BRAND_APPEARANCE.id,
     themeMode: 'light',
     brandGreenApplied: true,
     paletteV2Applied: true,

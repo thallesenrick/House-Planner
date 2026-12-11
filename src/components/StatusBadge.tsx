@@ -25,10 +25,9 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   const text = label ?? (compact ? meta.shortLabel : meta.label);
   const style: React.CSSProperties = {
     color: meta.color,
-    backgroundColor: `color-mix(in srgb, ${meta.color} 13%, transparent)`,
-    borderColor: `color-mix(in srgb, ${meta.color} 32%, transparent)`,
+    backgroundColor: `color-mix(in srgb, ${meta.color} 12%, transparent)`,
   };
-  const baseClass = `inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wide leading-tight ${className}`;
+  const baseClass = `inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-tight ${className}`;
 
   const dot = (
     <span

@@ -49,12 +49,16 @@ import { StatusBadge } from './StatusBadge';
 import type { SystemStatusKey } from '../utils/status';
 
 const TOOLTIP_STYLE: React.CSSProperties = {
-  backgroundColor: 'var(--bg-surface-solid)',
-  border: '1px solid var(--border-strong)',
-  borderRadius: '14px',
-  boxShadow: '0 14px 34px -10px rgba(15, 23, 42, 0.22)',
-  fontFamily: 'JetBrains Mono, monospace',
-  fontSize: '11px',
+  background: 'var(--lg-sidebar-bg, var(--glass-bg-strong))',
+  backdropFilter: 'blur(28px) saturate(210%)',
+  WebkitBackdropFilter: 'blur(28px) saturate(210%)',
+  border: '1px solid var(--glass-border)',
+  borderRadius: '16px',
+  boxShadow: 'var(--lg-sidebar-shadow, 0 16px 38px -12px rgba(15, 23, 42, 0.22))',
+  fontFamily: 'var(--font-sans)',
+  fontSize: '12px',
+  fontWeight: 600,
+  padding: '10px 14px',
   color: 'var(--ink-primary)',
 };
 
@@ -196,22 +200,21 @@ export const CardsAndDueRadar: React.FC<{
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-start gap-2.5">
               <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
                 style={{
-                  borderColor: 'var(--accent-border-30)',
-                  backgroundColor: 'var(--accent-tint-15)',
+                  backgroundColor: 'var(--accent-tint-10)',
                   color: 'var(--accent-primary)',
                 }}
               >
                 <CreditCardIcon className="h-4 w-4" />
               </span>
               <div>
-                <h3 className="font-display text-base font-bold leading-tight">
+                <h3 className="font-display text-[15.5px] font-semibold tracking-[-0.02em] leading-tight">
                   Cartões, Faturas &amp; Limites
                 </h3>
-                <p className="font-mono text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
+                <p className="mt-0.5 text-[12px]" style={{ color: 'var(--ink-secondary)' }}>
                   Competência {formatMonthLabel(activeMonth, 'short')} · Em aberto:{' '}
-                  <strong style={{ color: 'var(--ink-primary)' }}>
+                  <strong className="font-semibold tabular-nums" style={{ color: 'var(--ink-primary)' }}>
                     {formatBRL(cardData.totalOpenBalance)}
                   </strong>
                 </p>
@@ -221,11 +224,7 @@ export const CardsAndDueRadar: React.FC<{
             <button
               type="button"
               onClick={() => onNavigate('cards')}
-              className="retro-btn shrink-0 rounded-full px-3 py-1 font-mono text-[10px] font-bold"
-              style={{
-                backgroundColor: 'var(--accent-tint-15)',
-                color: 'var(--accent-primary)',
-              }}
+              className="apple-pill-tinted shrink-0 rounded-full px-3.5 py-1.5 text-[11.5px] font-semibold"
             >
               Gerenciar Cartões →
             </button>
@@ -234,25 +233,25 @@ export const CardsAndDueRadar: React.FC<{
           {/* Overall credit limit utilization strip */}
           {cardData.totalLimit > 0 && (
             <div
-              className="rounded-2xl border p-3"
+              className="rounded-2xl border p-3.5"
               style={{
                 borderColor: 'var(--border-soft)',
                 backgroundColor: 'var(--bg-surface-alt)',
               }}
             >
-              <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                <span style={{ color: 'var(--ink-secondary)' }}>
+              <div className="flex items-center justify-between gap-2 text-[12px]">
+                <span className="font-medium" style={{ color: 'var(--ink-secondary)' }}>
                   Uso consolidado do limite ({cardData.overallUtilizationPct.toFixed(1)}%)
                 </span>
-                <span className="font-bold tabular-nums">
+                <span className="font-semibold tabular-nums">
                   {formatBRL(cardData.totalUsedOnCredit)}{' '}
-                  <span style={{ color: 'var(--ink-muted)' }}>
+                  <span className="font-medium" style={{ color: 'var(--ink-muted)' }}>
                     / {formatBRL(cardData.totalLimit)}
                   </span>
                 </span>
               </div>
               <div
-                className="mt-2 h-2 w-full overflow-hidden rounded-full"
+                className="mt-2.5 h-2 w-full overflow-hidden rounded-full"
                 style={{ backgroundColor: 'var(--bg-inset)' }}
               >
                 <div
@@ -275,7 +274,7 @@ export const CardsAndDueRadar: React.FC<{
           <div className="space-y-2.5">
             {cardData.cards.length === 0 ? (
               <div
-                className="rounded-2xl border border-dashed p-5 text-center font-mono text-xs"
+                className="rounded-2xl border border-dashed p-5 text-center text-xs"
                 style={{
                   borderColor: 'var(--border-strong)',
                   color: 'var(--ink-muted)',
@@ -287,22 +286,27 @@ export const CardsAndDueRadar: React.FC<{
               cardData.cards.map((snap) => {
                 const isHealth = snap.card.issuer === 'health';
                 const isMei = snap.card.issuer === 'mei';
+                const cardBrand = isHealth ? '#0e7490' : isMei ? '#0f766e' : snap.card.color || '#007AFF';
 
                 return (
                   <div
                     key={snap.card.id}
                     onClick={() => onNavigate('cards')}
-                    className="cursor-pointer rounded-2xl border p-3 transition-all hover:-translate-y-0.5"
+                    className="cursor-pointer rounded-2xl border p-3.5 transition-all hover:-translate-y-0.5"
                     style={{
                       borderColor: 'var(--border-soft)',
                       backgroundColor: 'var(--bg-surface)',
                     }}
                   >
                     <div className="flex items-center justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="flex min-w-0 items-center gap-3">
                         <span
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
-                          style={{ backgroundColor: snap.card.color || '#2563EB' }}
+                          className="relative flex h-8 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[9px] text-white"
+                          style={{
+                            background: `linear-gradient(135deg, color-mix(in srgb, ${cardBrand} 88%, #ffffff 12%) 0%, color-mix(in srgb, ${cardBrand} 82%, #0c1020 18%) 100%)`,
+                            border: '0.5px solid rgba(255,255,255,0.34)',
+                            boxShadow: `0 6px 14px -6px color-mix(in srgb, ${cardBrand} 65%, transparent), inset 0 1px 0 rgba(255,255,255,0.42)`,
+                          }}
                         >
                           {isHealth ? (
                             <HeartPulse className="h-4 w-4" />
@@ -312,16 +316,16 @@ export const CardsAndDueRadar: React.FC<{
                             <BankLogo
                               issuer={snap.card.issuer}
                               color={snap.card.issuer === 'bb' ? '#F7D117' : '#FFFFFF'}
-                              className="h-5 w-6"
+                              className="h-4 w-6"
                             />
                           )}
                         </span>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <p className="truncate text-xs font-bold">{snap.card.label}</p>
+                            <p className="truncate text-[13px] font-semibold tracking-[-0.01em]">{snap.card.label}</p>
                             {isMei && snap.card.memberNumber ? (
                               <span
-                                className="truncate font-mono text-[9.5px]"
+                                className="truncate text-[11px] tabular-nums"
                                 style={{ color: 'var(--ink-muted)' }}
                               >
                                 CNPJ {snap.card.memberNumber}
@@ -329,7 +333,7 @@ export const CardsAndDueRadar: React.FC<{
                             ) : (
                               snap.card.last4 && (
                                 <span
-                                  className="font-mono text-[10px]"
+                                  className="text-[11px] tabular-nums"
                                   style={{ color: 'var(--ink-muted)' }}
                                 >
                                   •••• {snap.card.last4}
@@ -338,7 +342,7 @@ export const CardsAndDueRadar: React.FC<{
                             )}
                           </div>
                           <p
-                            className="font-mono text-[10px]"
+                            className="mt-0.5 text-[11.5px] tabular-nums"
                             style={{ color: 'var(--ink-secondary)' }}
                           >
                             {snap.card.dueDay > 0 ? `Vence dia ${snap.card.dueDay}` : 'Recorrente'}
@@ -351,7 +355,7 @@ export const CardsAndDueRadar: React.FC<{
                       </div>
 
                       <div className="shrink-0 text-right">
-                        <p className="font-mono text-sm font-bold tabular-nums">
+                        <p className="text-[14.5px] font-bold tracking-[-0.02em] tabular-nums">
                           {formatBRL(snap.invoiceTotal)}
                         </p>
                         <div className="mt-1">
@@ -398,10 +402,9 @@ export const CardsAndDueRadar: React.FC<{
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-start gap-2.5">
               <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
                 style={{
-                  borderColor: 'var(--accent-border-30)',
-                  backgroundColor: 'var(--accent-tint-15)',
+                  backgroundColor: 'var(--accent-tint-10)',
                   color: 'var(--accent-primary)',
                 }}
               >
@@ -584,10 +587,9 @@ export const SpendingBehaviorRow: React.FC<{
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-start gap-2.5">
               <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
                 style={{
-                  borderColor: 'var(--accent-border-30)',
-                  backgroundColor: 'var(--accent-tint-15)',
+                  backgroundColor: 'var(--accent-tint-10)',
                   color: 'var(--accent-primary)',
                 }}
               >
@@ -611,13 +613,7 @@ export const SpendingBehaviorRow: React.FC<{
               </div>
             </div>
 
-            <div
-              className="inline-flex rounded-full border p-0.5 font-mono text-[10px] font-bold"
-              style={{
-                borderColor: 'var(--border-strong)',
-                backgroundColor: 'var(--bg-surface-alt)',
-              }}
-            >
+            <div className="apple-segmented">
               {(
                 [
                   { id: 'daily', label: 'Diário' },
@@ -628,13 +624,9 @@ export const SpendingBehaviorRow: React.FC<{
                 <button
                   key={tab.id}
                   type="button"
+                  data-active={rhythmMode === tab.id}
                   onClick={() => setRhythmMode(tab.id)}
-                  className="cursor-pointer rounded-full px-2.5 py-0.5 transition-colors"
-                  style={{
-                    backgroundColor:
-                      rhythmMode === tab.id ? 'var(--accent-primary)' : 'transparent',
-                    color: rhythmMode === tab.id ? '#fff' : 'var(--ink-secondary)',
-                  }}
+                  className="apple-segmented-btn"
                 >
                   {tab.label}
                 </button>
@@ -663,22 +655,23 @@ export const SpendingBehaviorRow: React.FC<{
                         <stop offset="95%" stopColor={accentColor} stopOpacity={0.01} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-soft)" vertical={false} />
+                    <CartesianGrid stroke="var(--border-soft)" strokeOpacity={0.65} vertical={false} />
                     <XAxis
                       dataKey="day"
-                      tick={{ fill: 'var(--ink-secondary)', fontSize: 10, fontFamily: 'JetBrains Mono' }}
-                      axisLine={{ stroke: 'var(--border-strong)' }}
+                      tick={{ fill: 'var(--ink-muted)', fontSize: 11, fontFamily: 'var(--font-sans)' }}
+                      axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
                       tickFormatter={(v) => fmtAxis(Number(v))}
-                      tick={{ fill: 'var(--ink-secondary)', fontSize: 10, fontFamily: 'JetBrains Mono' }}
+                      tick={{ fill: 'var(--ink-muted)', fontSize: 11, fontFamily: 'var(--font-sans)' }}
                       axisLine={false}
                       tickLine={false}
                       width={60}
                     />
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
+                      cursor={{ fill: 'var(--accent-tint-06)', radius: 8 }}
                       formatter={(value: number, name: string) => [
                         formatBRL(value),
                         name === 'spent' ? 'No dia' : 'Acumulado',
@@ -688,16 +681,18 @@ export const SpendingBehaviorRow: React.FC<{
                       type="monotone"
                       dataKey="cumulative"
                       stroke={accentColor}
-                      strokeWidth={2.2}
+                      strokeWidth={2.4}
                       fill="url(#dailyCumGrad)"
                       isAnimationActive={!reducedMotion}
                       animationDuration={900}
                     />
                     <Bar
                       dataKey="spent"
-                      fill="#2563EB"
-                      fillOpacity={0.82}
-                      radius={[6, 6, 2, 2]}
+                      fill={accentColor}
+                      fillOpacity={0.15}
+                      stroke={accentColor}
+                      strokeWidth={1.75}
+                      radius={[8, 8, 2, 2]}
                       maxBarSize={24}
                       isAnimationActive={!reducedMotion}
                       animationDuration={900}
@@ -720,22 +715,23 @@ export const SpendingBehaviorRow: React.FC<{
                   data={rhythm.byWeekday}
                   margin={{ top: 10, right: 10, left: 0, bottom: 2 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border-soft)" vertical={false} />
+                  <CartesianGrid stroke="var(--border-soft)" strokeOpacity={0.65} vertical={false} />
                   <XAxis
                     dataKey="day"
-                    tick={{ fill: 'var(--ink-secondary)', fontSize: 11, fontFamily: 'JetBrains Mono' }}
-                    axisLine={{ stroke: 'var(--border-strong)' }}
+                    tick={{ fill: 'var(--ink-muted)', fontSize: 11, fontFamily: 'var(--font-sans)' }}
+                    axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     tickFormatter={(v) => fmtAxis(Number(v))}
-                    tick={{ fill: 'var(--ink-secondary)', fontSize: 10, fontFamily: 'JetBrains Mono' }}
+                    tick={{ fill: 'var(--ink-muted)', fontSize: 11, fontFamily: 'var(--font-sans)' }}
                     axisLine={false}
                     tickLine={false}
                     width={60}
                   />
                   <Tooltip
                     contentStyle={TOOLTIP_STYLE}
+                    cursor={{ fill: 'var(--accent-tint-06)', radius: 10 }}
                     formatter={(value: number, _name: string, item: { payload?: { count?: number; avg?: number } }) => [
                       `${formatBRL(value)} (${item?.payload?.count ?? 0} compras · média ${formatBRL(item?.payload?.avg ?? 0)})`,
                       'Total',
@@ -750,11 +746,14 @@ export const SpendingBehaviorRow: React.FC<{
                   >
                     {rhythm.byWeekday.map((entry) => {
                       const isPeak = rhythm.peakWeekday?.day === entry.day;
+                      const col = isPeak ? accentColor : 'var(--ink-secondary)';
                       return (
                         <Cell
                           key={entry.day}
-                          fill={isPeak ? accentColor : '#2563EB'}
-                          fillOpacity={isPeak ? 1 : 0.62}
+                          fill={col}
+                          fillOpacity={isPeak ? 0.2 : 0.12}
+                          stroke={col}
+                          strokeWidth={1.75}
                         />
                       );
                     })}
@@ -767,22 +766,23 @@ export const SpendingBehaviorRow: React.FC<{
                   data={rhythm.monthlyHistory}
                   margin={{ top: 10, right: 10, left: 0, bottom: 2 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border-soft)" vertical={false} />
+                  <CartesianGrid stroke="var(--border-soft)" strokeOpacity={0.65} vertical={false} />
                   <XAxis
                     dataKey="label"
-                    tick={{ fill: 'var(--ink-secondary)', fontSize: 11, fontFamily: 'JetBrains Mono' }}
-                    axisLine={{ stroke: 'var(--border-strong)' }}
+                    tick={{ fill: 'var(--ink-muted)', fontSize: 11, fontFamily: 'var(--font-sans)' }}
+                    axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     tickFormatter={(v) => fmtAxis(Number(v))}
-                    tick={{ fill: 'var(--ink-secondary)', fontSize: 10, fontFamily: 'JetBrains Mono' }}
+                    tick={{ fill: 'var(--ink-muted)', fontSize: 11, fontFamily: 'var(--font-sans)' }}
                     axisLine={false}
                     tickLine={false}
                     width={60}
                   />
                   <Tooltip
                     contentStyle={TOOLTIP_STYLE}
+                    cursor={{ fill: 'var(--accent-tint-06)', radius: 10 }}
                     formatter={(value: number, name: string) => [
                       formatBRL(value),
                       name === 'fixed'
@@ -795,15 +795,21 @@ export const SpendingBehaviorRow: React.FC<{
                   <Bar
                     dataKey="fixed"
                     stackId="m"
-                    fill="#2563EB"
-                    radius={[0, 0, 0, 0]}
+                    fill="#007AFF"
+                    fillOpacity={0.15}
+                    stroke="#007AFF"
+                    strokeWidth={1.6}
+                    radius={[0, 0, 4, 4]}
                     maxBarSize={44}
                     isAnimationActive={!reducedMotion}
                   />
                   <Bar
                     dataKey="installments"
                     stackId="m"
-                    fill="#F97316"
+                    fill="#FF9500"
+                    fillOpacity={0.15}
+                    stroke="#FF9500"
+                    strokeWidth={1.6}
                     radius={[0, 0, 0, 0]}
                     maxBarSize={44}
                     isAnimationActive={!reducedMotion}
@@ -812,7 +818,10 @@ export const SpendingBehaviorRow: React.FC<{
                     dataKey="variable"
                     stackId="m"
                     fill={accentColor}
-                    radius={[8, 8, 0, 0]}
+                    fillOpacity={0.15}
+                    stroke={accentColor}
+                    strokeWidth={1.75}
+                    radius={[10, 10, 0, 0]}
                     maxBarSize={44}
                     isAnimationActive={!reducedMotion}
                   />
@@ -847,10 +856,9 @@ export const SpendingBehaviorRow: React.FC<{
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-start gap-2.5">
               <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
                 style={{
-                  borderColor: 'var(--accent-border-30)',
-                  backgroundColor: 'var(--accent-tint-15)',
+                  backgroundColor: 'var(--accent-tint-10)',
                   color: 'var(--accent-primary)',
                 }}
               >
@@ -878,13 +886,7 @@ export const SpendingBehaviorRow: React.FC<{
               </div>
             </div>
 
-            <div
-              className="inline-flex rounded-full border p-0.5 font-mono text-[10px] font-bold"
-              style={{
-                borderColor: 'var(--border-strong)',
-                backgroundColor: 'var(--bg-surface-alt)',
-              }}
-            >
+            <div className="apple-segmented">
               {(
                 [
                   { id: 'merchants', label: 'Top Locais' },
@@ -895,13 +897,9 @@ export const SpendingBehaviorRow: React.FC<{
                 <button
                   key={tab.id}
                   type="button"
+                  data-active={rankMode === tab.id}
                   onClick={() => setRankMode(tab.id)}
-                  className="cursor-pointer rounded-full px-2.5 py-0.5 transition-colors"
-                  style={{
-                    backgroundColor:
-                      rankMode === tab.id ? 'var(--accent-primary)' : 'transparent',
-                    color: rankMode === tab.id ? '#fff' : 'var(--ink-secondary)',
-                  }}
+                  className="apple-segmented-btn"
                 >
                   {tab.label}
                 </button>

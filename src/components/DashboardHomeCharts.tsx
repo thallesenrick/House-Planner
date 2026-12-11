@@ -35,12 +35,16 @@ import { SpotlightCard } from './reactbits';
 import { StatusBadge } from './StatusBadge';
 
 const TOOLTIP_STYLE: React.CSSProperties = {
-  backgroundColor: 'var(--bg-surface-solid)',
-  border: '1px solid var(--border-strong)',
-  borderRadius: '14px',
-  boxShadow: '0 14px 34px -10px rgba(15, 23, 42, 0.22)',
-  fontFamily: 'JetBrains Mono, monospace',
-  fontSize: '11px',
+  background: 'var(--lg-sidebar-bg, var(--glass-bg-strong))',
+  backdropFilter: 'blur(28px) saturate(210%)',
+  WebkitBackdropFilter: 'blur(28px) saturate(210%)',
+  border: '1px solid var(--glass-border)',
+  borderRadius: '16px',
+  boxShadow: 'var(--lg-sidebar-shadow, 0 16px 38px -12px rgba(15, 23, 42, 0.22))',
+  fontFamily: 'var(--font-sans)',
+  fontSize: '12px',
+  fontWeight: 600,
+  padding: '10px 14px',
   color: 'var(--ink-primary)',
 };
 
@@ -79,22 +83,21 @@ export const SpendByCardChartCard: React.FC<{
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-start gap-2.5">
             <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
               style={{
-                borderColor: 'var(--accent-border-30)',
-                backgroundColor: 'var(--accent-tint-15)',
+                backgroundColor: 'var(--accent-tint-10)',
                 color: 'var(--accent-primary)',
               }}
             >
               <CreditCardIcon className="h-4 w-4" />
             </span>
             <div>
-              <h3 className="font-display text-base font-bold leading-tight">
+              <h3 className="font-display text-[15.5px] font-semibold tracking-[-0.02em] leading-tight">
                 Gastos por Cartão &amp; Pagamento
               </h3>
-              <p className="mt-0.5 font-mono text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
+              <p className="mt-0.5 text-[12px]" style={{ color: 'var(--ink-secondary)' }}>
                 {formatMonthLabel(activeMonth, 'short')} · Total consolidado:{' '}
-                <strong style={{ color: 'var(--ink-primary)' }}>{formatBRL(totalSpent)}</strong>
+                <strong className="font-semibold tabular-nums" style={{ color: 'var(--ink-primary)' }}>{formatBRL(totalSpent)}</strong>
               </p>
             </div>
           </div>
@@ -102,11 +105,7 @@ export const SpendByCardChartCard: React.FC<{
           <button
             type="button"
             onClick={() => onNavigate('cards')}
-            className="retro-btn shrink-0 rounded-full px-3 py-1 font-mono text-[10px] font-bold"
-            style={{
-              backgroundColor: 'var(--accent-tint-15)',
-              color: 'var(--accent-primary)',
-            }}
+            className="apple-pill-tinted shrink-0 rounded-full px-3.5 py-1.5 text-[11.5px] font-semibold"
           >
             Ver Faturas →
           </button>
@@ -123,22 +122,23 @@ export const SpendByCardChartCard: React.FC<{
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 10, right: 12, left: 0, bottom: 2 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-soft)" vertical={false} />
+                <CartesianGrid stroke="var(--border-soft)" strokeOpacity={0.65} vertical={false} />
                 <XAxis
                   dataKey="name"
-                  tick={{ fill: 'var(--ink-secondary)', fontSize: 10, fontFamily: 'JetBrains Mono' }}
-                  axisLine={{ stroke: 'var(--border-strong)' }}
+                  tick={{ fill: 'var(--ink-muted)', fontSize: 11, fontFamily: 'var(--font-sans)' }}
+                  axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
                   tickFormatter={(v) => fmtAxis(Number(v))}
-                  tick={{ fill: 'var(--ink-secondary)', fontSize: 10, fontFamily: 'JetBrains Mono' }}
+                  tick={{ fill: 'var(--ink-muted)', fontSize: 11, fontFamily: 'var(--font-sans)' }}
                   axisLine={false}
                   tickLine={false}
                   width={62}
                 />
                 <Tooltip
                   contentStyle={TOOLTIP_STYLE}
+                  cursor={{ fill: 'var(--accent-tint-06)', radius: 10 }}
                   formatter={(value: number, name: string): [string, string] => [
                     formatBRL(value),
                     name === 'direct' ? 'À vista / Fixo' : 'Parcelas',
@@ -149,26 +149,41 @@ export const SpendByCardChartCard: React.FC<{
                 />
                 <Legend
                   formatter={(v) => (v === 'direct' ? 'À vista / Fixo' : 'Parcelas')}
-                  wrapperStyle={{ fontFamily: 'JetBrains Mono', fontSize: '10px' }}
+                  wrapperStyle={{ fontFamily: 'var(--font-sans)', fontSize: '11px', fontWeight: 500 }}
                 />
                 <Bar
                   dataKey="direct"
                   stackId="card"
                   fill={accentColor}
-                  radius={[0, 0, 4, 4]}
+                  fillOpacity={0.15}
+                  stroke={accentColor}
+                  strokeWidth={1.75}
+                  radius={[4, 4, 4, 4]}
                   maxBarSize={48}
                   isAnimationActive={!reduced}
                   animationDuration={800}
                 >
-                  {chartData.map((entry) => (
-                    <Cell key={entry.fullName} fill={entry.color || accentColor} />
-                  ))}
+                  {chartData.map((entry) => {
+                    const col = entry.color || accentColor;
+                    return (
+                      <Cell
+                        key={entry.fullName}
+                        fill={col}
+                        fillOpacity={0.15}
+                        stroke={col}
+                        strokeWidth={1.75}
+                      />
+                    );
+                  })}
                 </Bar>
                 <Bar
                   dataKey="installments"
                   stackId="card"
-                  fill="#F97316"
-                  radius={[8, 8, 0, 0]}
+                  fill="#FF9500"
+                  fillOpacity={0.15}
+                  stroke="#FF9500"
+                  strokeWidth={1.75}
+                  radius={[10, 10, 0, 0]}
                   maxBarSize={48}
                   isAnimationActive={!reduced}
                   animationDuration={800}
@@ -210,8 +225,8 @@ export const SpendByCardChartCard: React.FC<{
                   )}
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate font-semibold">{item.label}</p>
-                  <p className="font-mono text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                  <p className="truncate text-[13px] font-semibold">{item.label}</p>
+                  <p className="text-[11px] tabular-nums" style={{ color: 'var(--ink-muted)' }}>
                     {item.sharePct.toFixed(1)}% do mês
                     {item.installments > 0 ? ` · Parcelas ${formatBRL(item.installments)}` : ''}
                   </p>
@@ -220,7 +235,7 @@ export const SpendByCardChartCard: React.FC<{
 
               <div className="flex shrink-0 items-center gap-2">
                 <StatusBadge status={item.status} compact />
-                <span className="font-mono text-xs font-bold tabular-nums">
+                <span className="text-[13px] font-bold tabular-nums">
                   {formatBRL(item.total)}
                 </span>
               </div>
@@ -271,22 +286,21 @@ export const HouseBillsChartCard: React.FC<{
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-start gap-2.5">
             <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
               style={{
-                borderColor: 'var(--accent-border-30)',
-                backgroundColor: 'var(--accent-tint-15)',
+                backgroundColor: 'var(--accent-tint-10)',
                 color: 'var(--accent-primary)',
               }}
             >
               <ReceiptText className="h-4 w-4" />
             </span>
             <div>
-              <h3 className="font-display text-base font-bold leading-tight">
+              <h3 className="font-display text-[15.5px] font-semibold tracking-[-0.02em] leading-tight">
                 Contas de Casa &amp; Custos Fixos
               </h3>
-              <p className="mt-0.5 font-mono text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
+              <p className="mt-0.5 text-[12px]" style={{ color: 'var(--ink-secondary)' }}>
                 Utilidades {formatBRL(overview.utilitiesTotal)} · Fixos totais:{' '}
-                <strong style={{ color: 'var(--ink-primary)' }}>
+                <strong className="font-semibold tabular-nums" style={{ color: 'var(--ink-primary)' }}>
                   {formatBRL(overview.totalHomeFixed)}
                 </strong>
               </p>
@@ -294,32 +308,20 @@ export const HouseBillsChartCard: React.FC<{
           </div>
 
           <div className="flex items-center gap-2">
-            <div
-              className="inline-flex rounded-full border p-0.5 font-mono text-[10px] font-bold"
-              style={{
-                borderColor: 'var(--border-strong)',
-                backgroundColor: 'var(--bg-surface-alt)',
-              }}
-            >
+            <div className="apple-segmented">
               <button
                 type="button"
+                data-active={view === 'current'}
                 onClick={() => setView('current')}
-                className="cursor-pointer rounded-full px-2.5 py-0.5 transition-colors"
-                style={{
-                  backgroundColor: view === 'current' ? 'var(--accent-primary)' : 'transparent',
-                  color: view === 'current' ? '#fff' : 'var(--ink-secondary)',
-                }}
+                className="apple-segmented-btn"
               >
                 Mês
               </button>
               <button
                 type="button"
+                data-active={view === 'history'}
                 onClick={() => setView('history')}
-                className="cursor-pointer rounded-full px-2.5 py-0.5 transition-colors"
-                style={{
-                  backgroundColor: view === 'history' ? 'var(--accent-primary)' : 'transparent',
-                  color: view === 'history' ? '#fff' : 'var(--ink-secondary)',
-                }}
+                className="apple-segmented-btn"
               >
                 Histórico
               </button>
@@ -341,26 +343,26 @@ export const HouseBillsChartCard: React.FC<{
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={barData} margin={{ top: 10, right: 12, left: 0, bottom: 2 }}>
                   <CartesianGrid
-                    strokeDasharray="3 3"
                     stroke="var(--border-soft)"
+                    strokeOpacity={0.65}
                     vertical={false}
                   />
                   <XAxis
                     dataKey="name"
                     tick={{
-                      fill: 'var(--ink-secondary)',
-                      fontSize: 10,
-                      fontFamily: 'JetBrains Mono',
+                      fill: 'var(--ink-muted)',
+                      fontSize: 11,
+                      fontFamily: 'var(--font-sans)',
                     }}
-                    axisLine={{ stroke: 'var(--border-strong)' }}
+                    axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     tickFormatter={(v) => fmtAxis(Number(v))}
                     tick={{
-                      fill: 'var(--ink-secondary)',
-                      fontSize: 10,
-                      fontFamily: 'JetBrains Mono',
+                      fill: 'var(--ink-muted)',
+                      fontSize: 11,
+                      fontFamily: 'var(--font-sans)',
                     }}
                     axisLine={false}
                     tickLine={false}
@@ -368,6 +370,7 @@ export const HouseBillsChartCard: React.FC<{
                   />
                   <Tooltip
                     contentStyle={TOOLTIP_STYLE}
+                    cursor={{ fill: 'var(--accent-tint-06)', radius: 10 }}
                     formatter={(value: number, _name: string, item: { payload?: { service?: string } }): [string, string] => [
                       formatBRL(value),
                       item?.payload?.service || 'Valor',
@@ -384,12 +387,18 @@ export const HouseBillsChartCard: React.FC<{
                     isAnimationActive={!reduced}
                     animationDuration={800}
                   >
-                    {barData.map((entry, idx) => (
-                      <Cell
-                        key={entry.fullName}
-                        fill={entry.color || (idx === 0 ? accentColor : '#2563EB')}
-                      />
-                    ))}
+                    {barData.map((entry, idx) => {
+                      const col = entry.color || (idx === 0 ? accentColor : '#007AFF');
+                      return (
+                        <Cell
+                          key={entry.fullName}
+                          fill={col}
+                          fillOpacity={0.15}
+                          stroke={col}
+                          strokeWidth={1.75}
+                        />
+                      );
+                    })}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
@@ -401,26 +410,26 @@ export const HouseBillsChartCard: React.FC<{
                 margin={{ top: 10, right: 12, left: 0, bottom: 2 }}
               >
                 <CartesianGrid
-                  strokeDasharray="3 3"
                   stroke="var(--border-soft)"
+                  strokeOpacity={0.65}
                   vertical={false}
                 />
                 <XAxis
                   dataKey="label"
                   tick={{
-                    fill: 'var(--ink-secondary)',
-                    fontSize: 10,
-                    fontFamily: 'JetBrains Mono',
+                    fill: 'var(--ink-muted)',
+                    fontSize: 11,
+                    fontFamily: 'var(--font-sans)',
                   }}
-                  axisLine={{ stroke: 'var(--border-strong)' }}
+                  axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
                   tickFormatter={(v) => fmtAxis(Number(v))}
                   tick={{
-                    fill: 'var(--ink-secondary)',
-                    fontSize: 10,
-                    fontFamily: 'JetBrains Mono',
+                    fill: 'var(--ink-muted)',
+                    fontSize: 11,
+                    fontFamily: 'var(--font-sans)',
                   }}
                   axisLine={false}
                   tickLine={false}
@@ -428,6 +437,7 @@ export const HouseBillsChartCard: React.FC<{
                 />
                 <Tooltip
                   contentStyle={TOOLTIP_STYLE}
+                  cursor={{ fill: 'var(--accent-tint-06)', radius: 10 }}
                   formatter={(value: number, name: string) => [
                     formatBRL(value),
                     name === 'utilities' ? 'Contas de Casa' : 'Outros Fixos',
@@ -435,20 +445,27 @@ export const HouseBillsChartCard: React.FC<{
                 />
                 <Legend
                   formatter={(v) => (v === 'utilities' ? 'Contas de Casa' : 'Outros Fixos')}
-                  wrapperStyle={{ fontFamily: 'JetBrains Mono', fontSize: '10px' }}
+                  wrapperStyle={{ fontFamily: 'var(--font-sans)', fontSize: '11px', fontWeight: 500 }}
                 />
                 <Bar
                   dataKey="utilities"
                   stackId="hb"
-                  fill="#15803d"
+                  fill="#34C759"
+                  fillOpacity={0.15}
+                  stroke="#34C759"
+                  strokeWidth={1.75}
+                  radius={[0, 0, 4, 4]}
                   maxBarSize={42}
                   isAnimationActive={!reduced}
                 />
                 <Bar
                   dataKey="fixed"
                   stackId="hb"
-                  fill="#2563EB"
-                  radius={[8, 8, 0, 0]}
+                  fill={accentColor}
+                  fillOpacity={0.15}
+                  stroke={accentColor}
+                  strokeWidth={1.75}
+                  radius={[10, 10, 0, 0]}
                   maxBarSize={42}
                   isAnimationActive={!reduced}
                 />
@@ -544,10 +561,9 @@ export const TopCategoriesChartCard: React.FC<{
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-start gap-2.5">
             <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
               style={{
-                borderColor: 'var(--accent-border-30)',
-                backgroundColor: 'var(--accent-tint-15)',
+                backgroundColor: 'var(--accent-tint-10)',
                 color: 'var(--accent-primary)',
               }}
             >
@@ -558,42 +574,30 @@ export const TopCategoriesChartCard: React.FC<{
               )}
             </span>
             <div>
-              <h3 className="font-display text-base font-bold leading-tight">
+              <h3 className="font-display text-[15.5px] font-semibold tracking-[-0.02em] leading-tight">
                 Maiores Gastos do Mês por Categoria
               </h3>
-              <p className="mt-0.5 font-mono text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
+              <p className="mt-0.5 text-[12px]" style={{ color: 'var(--ink-secondary)' }}>
                 {formatMonthLabel(activeMonth, 'short')} · {items.length} categorias ·{' '}
-                <strong style={{ color: 'var(--ink-primary)' }}>{formatBRL(totalSpent)}</strong>
+                <strong className="font-semibold tabular-nums" style={{ color: 'var(--ink-primary)' }}>{formatBRL(totalSpent)}</strong>
               </p>
             </div>
           </div>
 
-          <div
-            className="inline-flex rounded-full border p-0.5 font-mono text-[10px] font-bold"
-            style={{
-              borderColor: 'var(--border-strong)',
-              backgroundColor: 'var(--bg-surface-alt)',
-            }}
-          >
+          <div className="apple-segmented">
             <button
               type="button"
+              data-active={mode === 'ranking'}
               onClick={() => setMode('ranking')}
-              className="cursor-pointer rounded-full px-2.5 py-0.5 transition-colors"
-              style={{
-                backgroundColor: mode === 'ranking' ? 'var(--accent-primary)' : 'transparent',
-                color: mode === 'ranking' ? '#fff' : 'var(--ink-secondary)',
-              }}
+              className="apple-segmented-btn"
             >
               Ranking
             </button>
             <button
               type="button"
+              data-active={mode === 'bars'}
               onClick={() => setMode('bars')}
-              className="cursor-pointer rounded-full px-2.5 py-0.5 transition-colors"
-              style={{
-                backgroundColor: mode === 'bars' ? 'var(--accent-primary)' : 'transparent',
-                color: mode === 'bars' ? '#fff' : 'var(--ink-secondary)',
-              }}
+              className="apple-segmented-btn"
             >
               Barras
             </button>
@@ -651,14 +655,15 @@ export const TopCategoriesChartCard: React.FC<{
                   </div>
 
                   <div
-                    className="h-2 w-full overflow-hidden rounded-full"
+                    className="h-2.5 w-full overflow-hidden rounded-full"
                     style={{ backgroundColor: 'var(--bg-inset)' }}
                   >
                     <div
                       className="h-full rounded-full transition-all duration-700"
                       style={{
                         width: `${widthPct}%`,
-                        backgroundColor: barColor,
+                        backgroundColor: `color-mix(in srgb, ${barColor} 18%, transparent)`,
+                        border: `1.5px solid ${barColor}`,
                       }}
                     />
                   </div>
@@ -681,26 +686,26 @@ export const TopCategoriesChartCard: React.FC<{
                   margin={{ top: 10, right: 12, left: 0, bottom: 2 }}
                 >
                   <CartesianGrid
-                    strokeDasharray="3 3"
                     stroke="var(--border-soft)"
+                    strokeOpacity={0.65}
                     vertical={false}
                   />
                   <XAxis
                     dataKey="name"
                     tick={{
-                      fill: 'var(--ink-secondary)',
-                      fontSize: 10,
-                      fontFamily: 'JetBrains Mono',
+                      fill: 'var(--ink-muted)',
+                      fontSize: 11,
+                      fontFamily: 'var(--font-sans)',
                     }}
-                    axisLine={{ stroke: 'var(--border-strong)' }}
+                    axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     tickFormatter={(v) => fmtAxis(Number(v))}
                     tick={{
-                      fill: 'var(--ink-secondary)',
-                      fontSize: 10,
-                      fontFamily: 'JetBrains Mono',
+                      fill: 'var(--ink-muted)',
+                      fontSize: 11,
+                      fontFamily: 'var(--font-sans)',
                     }}
                     axisLine={false}
                     tickLine={false}
@@ -708,6 +713,7 @@ export const TopCategoriesChartCard: React.FC<{
                   />
                   <Tooltip
                     contentStyle={TOOLTIP_STYLE}
+                    cursor={{ fill: 'var(--accent-tint-06)', radius: 10 }}
                     formatter={(value: number, _name: string, item: { payload?: { count?: number } }): [string, string] => [
                       `${formatBRL(value)} (${item?.payload?.count ?? 0} lanç.)`,
                       'Total',
@@ -725,7 +731,13 @@ export const TopCategoriesChartCard: React.FC<{
                     animationDuration={800}
                   >
                     {topItems.map((entry) => (
-                      <Cell key={entry.category} fill={entry.color} />
+                      <Cell
+                        key={entry.category}
+                        fill={entry.color}
+                        fillOpacity={0.15}
+                        stroke={entry.color}
+                        strokeWidth={1.75}
+                      />
                     ))}
                   </Bar>
                 </BarChart>

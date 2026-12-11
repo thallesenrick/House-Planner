@@ -49,6 +49,7 @@ export interface CreditCard {
 }
 
 export interface Transaction {
+  imageUrl?: string;
   sourceStatementKey?: string;
   invoiceMonth?: string;
   id: string;
@@ -69,6 +70,7 @@ export interface Transaction {
 }
 
 export interface InstallmentPlan {
+  imageUrl?: string;
   invoiceEntries?: { month: string; installment: number; amount: number; date?: string; paid?: boolean }[];
   id: string;
   title: string;
@@ -115,6 +117,7 @@ export interface WishlistItem {
 export type ProductStatus = 'em_uso' | 'em_entrega' | 'manutencao' | 'guardado' | 'vendido';
 
 export interface HomeProduct {
+  imageUrl?: string;
   id: string;
   name: string;
   brand: string;
@@ -145,6 +148,7 @@ export interface BudgetSettings {
   reserveHistory?: Record<string, number>;
   houseName: string;
   accentColor?: string;
+  accentGradient?: 'sunset' | 'lagoon' | 'aurora';
   themeMode?: 'light' | 'dark';
   brandGreenApplied?: boolean;
   paletteV2Applied?: boolean;

@@ -57,12 +57,16 @@ function useChartReveal() {
 }
 
 const RETRO_TOOLTIP_STYLE: React.CSSProperties = {
-  backgroundColor: 'var(--bg-surface-solid)',
-  border: '1px solid var(--border-strong)',
-  borderRadius: '14px',
-  boxShadow: '0 14px 34px -10px rgba(15, 23, 42, 0.22)',
-  fontFamily: 'JetBrains Mono, monospace',
-  fontSize: '11px',
+  background: 'var(--lg-sidebar-bg, var(--glass-bg-strong))',
+  backdropFilter: 'blur(28px) saturate(210%)',
+  WebkitBackdropFilter: 'blur(28px) saturate(210%)',
+  border: '1px solid var(--glass-border)',
+  borderRadius: '16px',
+  boxShadow: 'var(--lg-sidebar-shadow, 0 16px 38px -12px rgba(15, 23, 42, 0.22))',
+  fontFamily: 'var(--font-sans)',
+  fontSize: '12px',
+  fontWeight: 600,
+  padding: '10px 14px',
   color: 'var(--ink-primary)',
 };
 
@@ -161,16 +165,16 @@ const OrganicAreaChart: React.FC<{
               </linearGradient>
             ))}
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--border-soft)" />
+          <CartesianGrid stroke="var(--border-soft)" strokeOpacity={0.65} vertical={false} />
           <XAxis
             dataKey={xKey}
-            tick={{ fill: 'var(--ink-secondary)', fontSize: 10, fontFamily: 'JetBrains Mono' }}
-            axisLine={{ stroke: 'var(--border-strong)' }}
+            tick={{ fill: 'var(--ink-muted)', fontSize: 11, fontFamily: 'var(--font-sans)' }}
+            axisLine={false}
             tickLine={false}
           />
           <YAxis
             tickFormatter={(v) => fmtAxis(Number(v))}
-            tick={{ fill: 'var(--ink-secondary)', fontSize: 10, fontFamily: 'JetBrains Mono' }}
+            tick={{ fill: 'var(--ink-muted)', fontSize: 11, fontFamily: 'var(--font-sans)' }}
             axisLine={false}
             tickLine={false}
             width={62}
@@ -185,7 +189,7 @@ const OrganicAreaChart: React.FC<{
           {showLegend && (
             <Legend
               formatter={(v) => labelByKey[v] || v}
-              wrapperStyle={{ fontFamily: 'JetBrains Mono', fontSize: '11px' }}
+              wrapperStyle={{ fontFamily: 'var(--font-sans)', fontSize: '11px', fontWeight: 500 }}
             />
           )}
 
@@ -319,10 +323,9 @@ export const CategoryDonutCard: React.FC<DashboardChartCardProps> = React.memo(
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-start gap-2.5">
               <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
                 style={{
-                  borderColor: 'var(--accent-border-30)',
-                  backgroundColor: 'var(--accent-tint-15)',
+                  backgroundColor: 'var(--accent-tint-10)',
                   color: 'var(--accent-primary)',
                 }}
               >
@@ -391,9 +394,8 @@ export const CategoryDonutCard: React.FC<DashboardChartCardProps> = React.memo(
                     cy="50%"
                     innerRadius={47}
                     outerRadius={70}
-                    paddingAngle={3}
-                    stroke="rgba(255,255,255,0.65)"
-                    strokeWidth={1.5}
+                    paddingAngle={4}
+                    cornerRadius={6}
                     isAnimationActive={!reducedMotion && reveal.visible}
                     animationDuration={1000}
                     animationEasing="ease-out"
@@ -404,7 +406,9 @@ export const CategoryDonutCard: React.FC<DashboardChartCardProps> = React.memo(
                       <Cell
                         key={entry.name}
                         fill={entry.color}
-                        fillOpacity={highlightedIdx === idx ? 1 : 0.45}
+                        fillOpacity={highlightedIdx === idx ? 0.28 : 0.14}
+                        stroke={entry.color}
+                        strokeWidth={highlightedIdx === idx ? 2 : 1.5}
                         style={{ cursor: 'pointer', transition: 'fill-opacity 0.3s ease' }}
                       />
                     ))}
@@ -573,10 +577,9 @@ export const OrganicLineCard: React.FC<DashboardChartCardProps> = React.memo(
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-start gap-2.5">
               <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
                 style={{
-                  borderColor: 'var(--accent-border-30)',
-                  backgroundColor: 'var(--accent-tint-15)',
+                  backgroundColor: 'var(--accent-tint-10)',
                   color: 'var(--accent-primary)',
                 }}
               >
@@ -598,34 +601,20 @@ export const OrganicLineCard: React.FC<DashboardChartCardProps> = React.memo(
               </div>
             </div>
 
-            <div
-              className="inline-flex rounded-full border p-0.5 font-mono text-[10px] font-bold"
-              style={{
-                borderColor: 'var(--border-strong)',
-                backgroundColor: 'var(--bg-surface-alt)',
-              }}
-            >
+            <div className="apple-segmented">
               <button
                 type="button"
+                data-active={lineMode === 'forecast'}
                 onClick={() => setLineMode('forecast')}
-                className="cursor-pointer rounded-full px-2.5 py-0.5 transition-colors"
-                style={{
-                  backgroundColor:
-                    lineMode === 'forecast' ? 'var(--accent-primary)' : 'transparent',
-                  color: lineMode === 'forecast' ? '#fff' : 'var(--ink-secondary)',
-                }}
+                className="apple-segmented-btn"
               >
                 8 Meses
               </button>
               <button
                 type="button"
+                data-active={lineMode === 'pix_vs_total'}
                 onClick={() => setLineMode('pix_vs_total')}
-                className="cursor-pointer rounded-full px-2.5 py-0.5 transition-colors"
-                style={{
-                  backgroundColor:
-                    lineMode === 'pix_vs_total' ? 'var(--accent-primary)' : 'transparent',
-                  color: lineMode === 'pix_vs_total' ? '#fff' : 'var(--ink-secondary)',
-                }}
+                className="apple-segmented-btn"
               >
                 PIX × Prazo
               </button>
@@ -766,10 +755,9 @@ export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-start gap-2.5">
               <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
                 style={{
-                  borderColor: 'var(--accent-border-30)',
-                  backgroundColor: 'var(--accent-tint-15)',
+                  backgroundColor: 'var(--accent-tint-10)',
                   color: 'var(--accent-primary)',
                 }}
               >
@@ -787,32 +775,20 @@ export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
               </div>
             </div>
 
-            <div
-              className="inline-flex rounded-full border p-0.5 font-mono text-[10px] font-bold"
-              style={{
-                borderColor: 'var(--border-strong)',
-                backgroundColor: 'var(--bg-surface-alt)',
-              }}
-            >
+            <div className="apple-segmented">
               <button
                 type="button"
+                data-active={barMode === 'store'}
                 onClick={() => setBarMode('store')}
-                className="cursor-pointer rounded-full px-2.5 py-0.5 transition-colors"
-                style={{
-                  backgroundColor: barMode === 'store' ? 'var(--accent-primary)' : 'transparent',
-                  color: barMode === 'store' ? '#fff' : 'var(--ink-secondary)',
-                }}
+                className="apple-segmented-btn"
               >
                 Lojas
               </button>
               <button
                 type="button"
+                data-active={barMode === 'priority'}
                 onClick={() => setBarMode('priority')}
-                className="cursor-pointer rounded-full px-2.5 py-0.5 transition-colors"
-                style={{
-                  backgroundColor: barMode === 'priority' ? 'var(--accent-primary)' : 'transparent',
-                  color: barMode === 'priority' ? '#fff' : 'var(--ink-secondary)',
-                }}
+                className="apple-segmented-btn"
               >
                 Prioridade
               </button>
@@ -832,21 +808,22 @@ export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
                     <stop offset="100%" stopColor={accentColor} stopOpacity={0.65} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-soft)" vertical={false} />
+                <CartesianGrid stroke="var(--border-soft)" strokeOpacity={0.65} vertical={false} />
                 <XAxis
                   dataKey="label"
-                  tick={{ fill: 'var(--ink-secondary)', fontSize: 10, fontFamily: 'JetBrains Mono' }}
-                  axisLine={{ stroke: 'var(--border-strong)' }}
+                  tick={{ fill: 'var(--ink-muted)', fontSize: 11, fontFamily: 'var(--font-sans)' }}
+                  axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
                   tickFormatter={(v) => fmtAxis(Number(v))}
-                  tick={{ fill: 'var(--ink-secondary)', fontSize: 10, fontFamily: 'JetBrains Mono' }}
+                  tick={{ fill: 'var(--ink-muted)', fontSize: 11, fontFamily: 'var(--font-sans)' }}
                   axisLine={false}
                   tickLine={false}
                   width={62}
                 />
                 <Tooltip
+                  cursor={{ fill: 'var(--accent-tint-06)', radius: 10 }}
                   formatter={(
                     value: number,
                     _name: string,
@@ -865,26 +842,28 @@ export const StoreBarCard: React.FC<DashboardChartCardProps> = React.memo(
                   dataKey="total"
                   radius={[10, 10, 4, 4]}
                   maxBarSize={44}
-                  stroke="rgba(255,255,255,0.35)"
-                  strokeWidth={1}
                   isAnimationActive={!reducedMotion && reveal.visible}
                   animationDuration={1100}
                   animationEasing="ease-out"
                 >
-                  {activeBarList.map((entry, idx) => (
-                    <Cell
-                      key={entry.label}
-                      fill={
-                        barMode === 'priority' && 'color' in entry && typeof entry.color === 'string'
-                          ? entry.color
-                          : idx === 0
-                          ? 'url(#storeBarAccent)'
-                          : VIVID_PALETTE[(idx - 1) % VIVID_PALETTE.length]
-                      }
-                      fillOpacity={barPulseIndex === idx ? 1 : 0.82}
-                      style={{ transition: 'fill-opacity 0.4s ease' }}
-                    />
-                  ))}
+                  {activeBarList.map((entry, idx) => {
+                    const col =
+                      barMode === 'priority' && 'color' in entry && typeof entry.color === 'string'
+                        ? entry.color
+                        : idx === 0
+                          ? accentColor
+                          : VIVID_PALETTE[(idx - 1) % VIVID_PALETTE.length];
+                    return (
+                      <Cell
+                        key={entry.label}
+                        fill={col}
+                        fillOpacity={barPulseIndex === idx ? 0.24 : 0.14}
+                        stroke={col}
+                        strokeWidth={1.75}
+                        style={{ transition: 'fill-opacity 0.4s ease' }}
+                      />
+                    );
+                  })}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
@@ -943,10 +922,9 @@ export const ReserveChartCard: React.FC<DashboardChartCardProps> = React.memo(
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-start gap-2.5">
               <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
                 style={{
-                  borderColor: 'var(--accent-border-30)',
-                  backgroundColor: 'var(--accent-tint-15)',
+                  backgroundColor: 'var(--accent-tint-10)',
                   color: 'var(--accent-primary)',
                 }}
               >
@@ -980,15 +958,21 @@ export const ReserveChartCard: React.FC<DashboardChartCardProps> = React.memo(
           <div className="h-52 min-w-0">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data} margin={{ top: 14, right: 12, left: 0, bottom: 2 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-soft)" vertical={false} />
+                <defs>
+                  <linearGradient id="reserveBarGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#38bdf8" stopOpacity={1} />
+                    <stop offset="100%" stopColor={accentColor} stopOpacity={0.9} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid stroke="var(--border-soft)" strokeOpacity={0.65} vertical={false} />
                 <XAxis
                   dataKey="month"
-                  tick={{ fill: 'var(--ink-secondary)', fontSize: 10, fontFamily: 'JetBrains Mono' }}
-                  axisLine={{ stroke: 'var(--border-strong)' }}
+                  tick={{ fill: 'var(--ink-muted)', fontSize: 11, fontFamily: 'var(--font-sans)' }}
+                  axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
-                  tick={{ fill: 'var(--ink-secondary)', fontSize: 10, fontFamily: 'JetBrains Mono' }}
+                  tick={{ fill: 'var(--ink-muted)', fontSize: 11, fontFamily: 'var(--font-sans)' }}
                   tickFormatter={(v) => fmtAxis(Number(v))}
                   axisLine={false}
                   tickLine={false}
@@ -997,27 +981,32 @@ export const ReserveChartCard: React.FC<DashboardChartCardProps> = React.memo(
                 />
                 <Tooltip
                   contentStyle={RETRO_TOOLTIP_STYLE}
+                  cursor={{ fill: 'var(--accent-tint-06)', radius: 10 }}
                   formatter={(value: number) => [formatBRL(value), 'Guardado']}
                 />
                 {goal > 0 && (
                   <ReferenceLine
                     y={goal}
-                    stroke="#16A34A"
+                    stroke="#34C759"
                     strokeDasharray="5 4"
                     strokeWidth={1.6}
                     label={{
                       value: `Meta ${formatBRL(goal)}`,
                       position: 'insideTopRight',
-                      fill: '#16A34A',
-                      fontSize: 10,
-                      fontFamily: 'JetBrains Mono',
+                      fill: '#34C759',
+                      fontSize: 11,
+                      fontWeight: 600,
+                      fontFamily: 'var(--font-sans)',
                     }}
                   />
                 )}
                 <Bar
                   dataKey="value"
                   fill={accentColor}
-                  radius={[8, 8, 2, 2]}
+                  fillOpacity={0.15}
+                  stroke={accentColor}
+                  strokeWidth={1.75}
+                  radius={[10, 10, 4, 4]}
                   maxBarSize={54}
                   isAnimationActive={!reduced}
                   animationDuration={650}

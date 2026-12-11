@@ -1,10 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import {
   Box,
-  Check,
-  ChevronLeft,
-  ChevronRight,
   Database,
   CreditCard,
   Download,
@@ -13,19 +10,20 @@ import {
   Heart,
   LayoutDashboard,
   Menu,
-  Moon,
-  Palette,
+  PanelLeft,
   Plus,
   ReceiptText,
   RotateCcw,
   Settings,
-  Sun,
+  Search,
   X,
 } from 'lucide-react';
 import { Category, NavTab, Transaction } from './types';
-import { ACCENT_PRESETS, CATEGORIES, getPaymentMethods } from './data/seed';
+import { CATEGORIES, getPaymentMethods } from './data/seed';
+import { GRADIENT_PRESETS, getGradientPreset, gradientFill, type GradientPresetId } from './data/appearance';
+import { SidebarQuickControls } from './components/SidebarQuickControls';
 import { useCasaStore } from './hooks/useCasaStore';
-import { ClickSpark, ShinyText } from './components/reactbits';
+import { CommandPalette } from './components/CommandPalette';
 import { CasaLogo, buildCasaLogoSvgString } from './components/CasaLogo';
 import { setCustomStoresRegistry } from './components/StoreBadge';
 import { DashboardView } from './components/DashboardView';
@@ -65,13 +63,13 @@ const PRIVACY_STORAGE_KEY = 'mora_hide_values';
 
 const PAGE_META: Record<NavTab, { title: string; subtitle: string }> = {
   dashboard: {
-    title: 'Dashboard MORA',
+    title: 'Visão geral',
     subtitle: 'Central de gestão da sua casa: cartões, contas fixas, gastos por categoria, vitrine 3D e ambientes',
   },
-  cards: { title: 'Cartões', subtitle: 'Gerencie cartões, faturas, parcelamentos e limites' },
+  cards: { title: 'Carteira', subtitle: 'Gerencie cartões, faturas, parcelamentos e limites' },
   'house-bills': { title: 'Contas de casa', subtitle: 'Energia, água e internet organizadas por mês' },
   wishlist: {
-    title: 'Wishlist',
+    title: 'Desejos',
     subtitle: 'Lista de desejos com preços no PIX, modelos 3D e conversão rápida em compra',
   },
   products: {
@@ -81,6 +79,7 @@ const PAGE_META: Record<NavTab, { title: string; subtitle: string }> = {
 };
 
 export function App() {
+  const reducedMotion = useReducedMotion();
   const {
     state,
     syncStatus,
@@ -117,6 +116,7 @@ export function App() {
   const customStores = state.customStores || [];
 
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+  const [roomsFocusToken, setRoomsFocusToken] = useState(0);
   const [quickTxModalOpen, setQuickTxModalOpen] = useState(false);
   const [quickTxForm, setQuickTxForm] = useState<{
     title: string;
@@ -147,6 +147,7 @@ export function App() {
     }
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
@@ -157,8 +158,27 @@ export function App() {
   });
   const settingsRef = useRef<HTMLDivElement>(null);
 
+
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandOpen(value => !value);
+      }
+      if (event.key === 'Escape') { setMobileDrawerOpen(false); setSettingsOpen(false); }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, []);
+
   const darkMode = state.settings.themeMode === 'dark';
-  const accentColor = state.settings.accentColor || '#16A34A';
+  const activeGradient = getGradientPreset(state.settings.accentGradient);
+  const accentColor = activeGradient.color;
+
+  const handleSelectGradient = (gradientId: GradientPresetId) => {
+    const preset = getGradientPreset(gradientId);
+    updateSettings({ accentGradient: preset.id, accentColor: preset.color });
+  };
 
   const toggleHideValues = () => {
     setHideValues((prev) => {
@@ -194,6 +214,15 @@ export function App() {
     }
 
     const { r, g, b } = hexToRgb(accentColor);
+    const luminance = [r, g, b].map(value => {
+      const channel = value / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    }).reduce((total, value, index) => total + value * [0.2126, 0.7152, 0.0722][index], 0);
+    root.style.setProperty('--accent-solid-contrast', (luminance + 0.05) / 0.0592 > 1.05 / (luminance + 0.05) ? '#111827' : '#ffffff');
+    root.style.setProperty('--accent-contrast', '#ffffff');
+    root.style.setProperty('--accent-gradient', gradientFill(activeGradient));
+    root.style.setProperty('--accent-gradient-start', activeGradient.start);
+    root.style.setProperty('--accent-gradient-end', activeGradient.end);
     root.style.setProperty('--accent-primary', accentColor);
     root.style.setProperty('--accent-primary-hover', darkenHex(accentColor, 0.88));
     root.style.setProperty('--accent-glow', `rgba(${r}, ${g}, ${b}, ${darkMode ? 0.36 : 0.24})`);
@@ -223,7 +252,7 @@ export function App() {
       document.head.appendChild(iconLink);
     }
     iconLink.href = dataUri;
-  }, [darkMode, accentColor]);
+  }, [darkMode, accentColor, activeGradient]);
 
   // Close settings dropdown on outside click
   useEffect(() => {
@@ -246,16 +275,25 @@ export function App() {
     label: string;
     shortLabel: string;
     icon: React.FC<{ className?: string; style?: React.CSSProperties }>;
+    color: string;
     badge?: number;
   }[] = [
-    { id: 'dashboard', label: 'Dashboard', shortLabel: 'Início', icon: LayoutDashboard },
-    { id: 'cards', label: 'Cartões', shortLabel: 'Cartões', icon: CreditCard },
-    { id: 'house-bills', label: 'Contas de casa', shortLabel: 'Contas', icon: ReceiptText },
+    { id: 'dashboard', label: 'Visão geral', shortLabel: 'Início', icon: LayoutDashboard, color: '#007AFF' },
+    {
+      id: 'cards',
+      label: 'Carteira',
+      shortLabel: 'Carteira',
+      icon: CreditCard,
+      color: '#5E5CE6',
+      badge: state.cards.length > 0 ? state.cards.length : undefined,
+    },
+    { id: 'house-bills', label: 'Contas de casa', shortLabel: 'Contas', icon: ReceiptText, color: '#FF9500' },
     {
       id: 'wishlist',
-      label: 'Wishlist',
-      shortLabel: 'Wishlist',
+      label: 'Desejos',
+      shortLabel: 'Desejos',
       icon: Heart,
+      color: '#FF2D55',
       badge: activeWishlistCount,
     },
     {
@@ -263,6 +301,7 @@ export function App() {
       label: 'Produtos',
       shortLabel: 'Produtos',
       icon: Box,
+      color: '#34C759',
       badge: state.products.length,
     },
   ];
@@ -270,6 +309,7 @@ export function App() {
   const handleSelectTab = (tab: NavTab) => {
     setActiveTab(tab);
     setMobileDrawerOpen(false);
+   
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -312,19 +352,15 @@ export function App() {
     }
   };
 
-  const toggleDarkMode = () => {
-    updateSettings({ themeMode: darkMode ? 'light' : 'dark' });
-  };
-
   const currentPageMeta = PAGE_META[activeTab];
 
   const renderSidebarContent = (collapsed: boolean, isMobile = false) => (
-    <div className="flex h-full flex-col justify-between overflow-y-auto px-3.5 py-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="sidebar-content flex h-full flex-col justify-between overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div>
-        {/* Brand Logo in Sidebar */}
+        {/* macOS Tahoe 26 Floating Glass Sidebar Header */}
         <div
-          className={`mb-7 flex items-center ${
-            collapsed ? 'justify-center' : 'justify-between gap-2 px-1'
+          className={`sidebar-brand flex h-15 items-center ${
+            collapsed ? 'justify-center px-2' : 'justify-between gap-2 px-3.5'
           }`}
         >
           <button
@@ -335,165 +371,152 @@ export function App() {
           >
             <CasaLogo
               color={accentColor}
-              className="h-10 w-10 shrink-0 transition-transform hover:scale-105"
+              className="h-8 w-8 shrink-0 transition-transform duration-200 hover:scale-105"
             />
             {!collapsed && (
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span className="font-display text-base font-extrabold tracking-tight">
-                    MORA
-                  </span>
-                  <span
-                    className="rounded-full border px-1.5 py-0.5 font-mono text-[8.5px] font-bold uppercase"
-                    style={{
-                      borderColor: 'var(--accent-border-30)',
-                      backgroundColor: 'var(--accent-tint-10)',
-                    }}
-                  >
-                    <ShinyText text="GESTOR DE CASA" />
-                  </span>
+                <div className="sidebar-brand-title font-display text-[15px] font-semibold leading-tight tracking-[-0.02em]">
+                  MORA
                 </div>
-                <p
-                  className="truncate font-mono text-[9.5px] tracking-wider uppercase"
-                  style={{ color: 'var(--ink-muted)' }}
-                >
+                <p className="sidebar-brand-sub truncate text-[11.5px] font-medium leading-tight">
                   {state.settings.houseName || 'Minha Casa'}
                 </p>
               </div>
             )}
           </button>
 
-          {isMobile && (
+          {isMobile ? (
             <button
               type="button"
               onClick={() => setMobileDrawerOpen(false)}
               aria-label="Fechar menu"
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border"
-              style={{
-                borderColor: 'var(--border-strong)',
-                color: 'var(--ink-secondary)',
-              }}
+              className="sidebar-header-btn flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-colors"
             >
               <X className="h-4 w-4" />
             </button>
-          )}
+          ) : !collapsed ? (
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              title="Recolher barra lateral"
+              aria-label="Recolher barra lateral"
+              className="sidebar-header-btn hidden h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors lg:flex"
+            >
+              <PanelLeft className="h-4 w-4" />
+            </button>
+          ) : null}
         </div>
 
-        {/* Navigation Section */}
-        {!collapsed && (
-          <span
-            className="mb-2 block px-3 font-mono text-[10px] font-bold tracking-widest uppercase"
-            style={{ color: 'var(--ink-muted)' }}
-          >
-            Navegação
-          </span>
-        )}
+        {/* Clean iOS 26 / macOS Tahoe Navigation List */}
+        <div className="sidebar-navigation">
+          <nav aria-label="Menu principal" className="flex flex-col gap-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <motion.button
+                  key={item.id}
+                  aria-current={active ? 'page' : undefined}
+                  aria-label={
+                    collapsed
+                      ? `${item.label}${item.badge !== undefined ? `, ${item.badge}` : ''}`
+                      : undefined
+                  }
+                  type="button"
+                  whileTap={reducedMotion ? undefined : { scale: 0.97 }}
+                  transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                  onClick={() => handleSelectTab(item.id)}
+                  title={
+                    collapsed
+                      ? `${item.label}${item.badge !== undefined ? ` (${item.badge})` : ''}`
+                      : undefined
+                  }
+                  className={`sidebar-nav-item group relative flex w-full cursor-pointer items-center text-[13.5px] font-medium transition-colors ${
+                    collapsed
+                      ? 'justify-center px-0 py-2.5'
+                      : 'justify-between gap-2.5 px-3 py-2'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId={isMobile ? 'activeMobileSidebarPill' : 'activeSidebarPill'}
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      className="apple-sidebar-active absolute inset-0"
+                    />
+                  )}
 
-        <nav aria-label="Menu principal" className="flex flex-col gap-1.5">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelectTab(item.id)}
-                title={
-                  collapsed
-                    ? `${item.label}${item.badge !== undefined ? ` (${item.badge})` : ''}`
-                    : undefined
-                }
-                className={`group relative flex w-full cursor-pointer items-center rounded-2xl text-xs font-semibold transition-all ${
-                  collapsed
-                    ? 'justify-center px-2 py-3'
-                    : 'justify-between gap-2.5 px-3.5 py-2.5'
-                } ${!active ? 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]' : ''}`}
-                style={{
-                  color: active ? '#ffffff' : 'var(--ink-secondary)',
-                }}
-              >
-                {active && (
-                  <motion.span
-                    layoutId={isMobile ? 'activeMobileSidebarPill' : 'activeSidebarPill'}
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-2xl"
-                    style={{
-                      backgroundColor: 'var(--accent-primary)',
-                      boxShadow:
-                        '0 10px 22px -6px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.35)',
-                    }}
-                  />
-                )}
-
-                <span className="relative z-10 flex min-w-0 items-center gap-2.5">
-                  <Icon
-                    className="h-4 w-4 shrink-0 transition-transform group-hover:scale-105"
-                    style={{ color: active ? '#ffffff' : 'var(--accent-primary)' }}
-                  />
-                  {!collapsed && <span className="truncate">{item.label}</span>}
-                </span>
-
-                {!collapsed && item.badge !== undefined && (
-                  <span
-                    className="relative z-10 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
-                    style={{
-                      backgroundColor: active
-                        ? 'rgba(255,255,255,0.22)'
-                        : 'var(--accent-tint-10)',
-                      color: active ? '#ffffff' : 'var(--accent-primary)',
-                    }}
-                  >
-                    {item.badge}
+                  <span className="relative z-10 flex min-w-0 items-center gap-2.5">
+                    <Icon className="sidebar-nav-icon h-[18px] w-[18px] shrink-0" />
+                    {!collapsed && (
+                      <span
+                        className={`sidebar-item-label truncate ${
+                          active ? 'font-semibold' : ''
+                        }`}
+                      >
+                        {item.label}
+                      </span>
+                    )}
                   </span>
-                )}
 
-                {collapsed && item.badge !== undefined && item.badge > 0 && (
-                  <span
-                    className="absolute top-1.5 right-1.5 z-10 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 font-mono text-[8.5px] font-bold text-white"
-                    style={{
-                      backgroundColor: active ? 'rgba(0,0,0,0.35)' : 'var(--accent-primary)',
-                    }}
-                  >
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
+                  {!collapsed && item.badge !== undefined && (
+                    <span className="sidebar-count relative z-10 text-[12px] font-medium tabular-nums">
+                      {item.badge}
+                    </span>
+                  )}
+
+                  {collapsed && item.badge !== undefined && item.badge > 0 && (
+                    <span
+                      className="sidebar-collapsed-badge absolute top-1 right-1 z-10 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9.5px] font-semibold text-white tabular-nums"
+                      style={{ backgroundColor: 'var(--accent-primary)' }}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </motion.button>
+              );
+            })}
+          </nav>
+        </div>
       </div>
 
-      {/* Bottom Sidebar Action + Sync Status */}
-      <div className="mt-6 space-y-3 border-t pt-4" style={{ borderColor: 'var(--border-soft)' }}>
+      {/* Minimal macOS 26 Liquid Glass Footer */}
+      <div className="sidebar-bottom">
         <button
           type="button"
           onClick={handleOpenNewTx}
           title="Novo gasto"
-          className={`retro-btn btn-shimmer flex w-full items-center justify-center gap-2 rounded-full text-xs font-bold text-white ${
-            collapsed ? 'h-10 p-0' : 'px-4 py-2.5'
+          className={`btn-shimmer sidebar-primary-cta flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold transition-transform active:scale-[0.97] ${
+            collapsed ? 'h-10 w-10 mx-auto p-0' : 'px-4 py-2.5'
           }`}
         >
           <Plus className="h-4 w-4 shrink-0" />
           {!collapsed && <span>Novo gasto</span>}
         </button>
 
+        <SidebarQuickControls
+          dark={darkMode}
+          collapsed={collapsed}
+          activeGradientId={activeGradient.id}
+          onThemeChange={() => updateSettings({ themeMode: darkMode ? 'light' : 'dark' })}
+          onGradientChange={handleSelectGradient}
+        />
+
         <div
-          className={`flex items-center gap-2 px-1 font-mono text-[9.5px] ${
+          className={`sidebar-sync-row flex items-center gap-2 px-1.5 text-[11px] ${
             collapsed ? 'justify-center' : 'justify-between'
           }`}
-          style={{ color: 'var(--ink-muted)' }}
         >
           <span className="flex items-center gap-1.5">
             <span
-              className={`h-2 w-2 rounded-full ${syncStatus === 'saving' ? 'animate-pulse' : ''}`}
+              className={`h-1.5 w-1.5 rounded-full ${syncStatus === 'saving' ? 'animate-pulse' : ''}`}
               style={{
                 backgroundColor:
                   syncStatus === 'saving' ? 'var(--accent-amber)' : 'var(--accent-green)',
               }}
             />
-            {!collapsed && <span>{syncStatus === 'saving' ? 'Salvando…' : 'Auto-save'}</span>}
+            {!collapsed && <span>{syncStatus === 'saving' ? 'Salvando…' : 'Sincronizado'}</span>}
           </span>
-          {!collapsed && lastSavedAt && <span>{lastSavedAt}</span>}
+          {!collapsed && lastSavedAt && <span className="tabular-nums opacity-75">{lastSavedAt}</span>}
         </div>
       </div>
     </div>
@@ -501,82 +524,25 @@ export function App() {
 
   return (
     <PrivacyProvider hideValues={hideValues} toggleHideValues={toggleHideValues}>
-    <ClickSpark
-      sparkColor={accentColor}
-      sparkSize={11}
-      sparkRadius={20}
-      sparkCount={8}
-      duration={380}
-    >
-      <div className="relative flex min-h-screen w-full overflow-x-clip">
-        {/* Luminous Atmospheric Liquid-Glass Aurora Backdrop (0% CPU, GPU composited) */}
-        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-          <div
-            className="aurora-orb absolute -top-28 -left-24 h-[520px] w-[520px] rounded-full blur-[110px]"
-            style={{ backgroundColor: accentColor, opacity: darkMode ? 0.18 : 0.15 }}
-          />
-          <div
-            className="aurora-orb absolute top-16 -right-24 h-[480px] w-[480px] rounded-full blur-[120px]"
-            style={{
-              backgroundColor: darkMode ? '#3b82f6' : '#818cf8',
-              opacity: darkMode ? 0.14 : 0.14,
-              animationDelay: '-5s',
-            }}
-          />
-          <div
-            className="aurora-orb absolute -bottom-32 left-1/3 h-[540px] w-[540px] rounded-full blur-[130px]"
-            style={{
-              backgroundColor: accentColor,
-              opacity: darkMode ? 0.14 : 0.12,
-              animationDelay: '-10s',
-            }}
-          />
-          {/* Whisper-soft architectural glass grid */}
-          <div
-            className="absolute inset-0 opacity-60"
-            style={{
-              backgroundImage:
-                'linear-gradient(to right, var(--grid-stroke) 1px, transparent 1px), linear-gradient(to bottom, var(--grid-stroke) 1px, transparent 1px)',
-              backgroundSize: '56px 56px',
-            }}
-          />
-        </div>
-
-        {/* DESKTOP RETRACTABLE LIQUID-GLASS SIDEBAR */}
-        <aside
+    <MotionConfig reducedMotion="user">
+    <a href="#main-content" className="skip-link">Ir para o conteúdo</a>
+      <div className="app-shell relative flex min-h-screen w-full overflow-x-clip">
+        <div className="app-backdrop pointer-events-none fixed inset-0 z-0" aria-hidden="true"><div className="app-backdrop-image" /></div>
+        {/* macOS Tahoe 26 Floating Liquid Glass Sidebar */}
+        <motion.aside
           aria-label="Navegação lateral"
-          className="sticky top-0 z-30 hidden h-screen shrink-0 border-r backdrop-blur-2xl transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:block"
-          style={{
-            width: sidebarCollapsed ? '84px' : '256px',
-            borderColor: 'var(--border-soft)',
-            backgroundColor: darkMode
-              ? 'rgba(9, 13, 22, 0.72)'
-              : 'rgba(255, 255, 255, 0.72)',
+          data-collapsed={sidebarCollapsed}
+          className="apple-sidebar-chrome sticky top-3 z-30 hidden shrink-0 lg:block"
+          initial={false}
+          animate={{
+            width: sidebarCollapsed ? '68px' : '226px',
           }}
+          transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 34 }}
         >
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            title={sidebarCollapsed ? 'Expandir barra lateral' : 'Retrair barra lateral'}
-            aria-label={sidebarCollapsed ? 'Expandir barra lateral' : 'Retrair barra lateral'}
-            aria-expanded={!sidebarCollapsed}
-            className="retro-btn absolute top-6 -right-3.5 z-40 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full"
-            style={{
-              backgroundColor: 'var(--bg-surface-solid)',
-              color: 'var(--accent-primary)',
-            }}
-          >
-            {sidebarCollapsed ? (
-              <ChevronRight className="h-3.5 w-3.5" />
-            ) : (
-              <ChevronLeft className="h-3.5 w-3.5" />
-            )}
-          </button>
-
           {renderSidebarContent(sidebarCollapsed, false)}
-        </aside>
+        </motion.aside>
 
-        {/* MOBILE SLIDE-OVER SIDEBAR DRAWER */}
+        {/* MOBILE FLOATING LIQUID GLASS SIDEBAR DRAWER */}
         <AnimatePresence>
           {mobileDrawerOpen && (
             <motion.div
@@ -584,21 +550,15 @@ export function App() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileDrawerOpen(false)}
-              className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm lg:hidden"
+              className="fixed inset-0 z-50 bg-black/30 backdrop-blur-md lg:hidden"
             >
               <motion.aside
                 initial={{ x: -280 }}
                 animate={{ x: 0 }}
                 exit={{ x: -280 }}
-                transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+                transition={{ type: 'spring', stiffness: 400, damping: 36 }}
                 onClick={(e) => e.stopPropagation()}
-                className="h-full w-[268px] border-r backdrop-blur-2xl"
-                style={{
-                  borderColor: 'var(--border-strong)',
-                  backgroundColor: darkMode
-                    ? 'rgba(12, 17, 29, 0.96)'
-                    : 'rgba(255, 255, 255, 0.96)',
-                }}
+                className="glass-popover m-3 h-[calc(100%-24px)] w-[264px] overflow-hidden rounded-[26px]"
               >
                 {renderSidebarContent(false, true)}
               </motion.aside>
@@ -606,250 +566,170 @@ export function App() {
           )}
         </AnimatePresence>
 
-        {/* RIGHT SHELL: TOPBAR + WORKSPACE + FOOTER */}
-        <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-          {/* Sticky Translucent Liquid-Glass Topbar */}
-          <header
-            className="sticky top-0 z-20 border-b backdrop-blur-2xl"
-            style={{
-              borderColor: 'var(--border-soft)',
-              backgroundColor: darkMode
-                ? 'rgba(9, 13, 22, 0.62)'
-                : 'rgba(244, 247, 252, 0.68)',
-            }}
-          >
-            <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-3 px-4 py-3 sm:px-7 lg:px-10">
-              {/* Left: Mobile menu button + Dynamic Page Title & Subtitle */}
-              <div className="flex min-w-0 items-center gap-3">
+        {/* RIGHT SHELL: FLOATING LIQUID GLASS TOPBAR + CONTENT WORKSPACE + QUIET FOOTER */}
+        <div className="workspace-shell relative z-10 flex min-w-0 flex-1 flex-col">
+          {/* Floating macOS Tahoe 26 Top AppBar — Perfectly aligned on top-3 baseline with Floating Sidebar */}
+          <div className="topbar-float-wrap sticky top-0 z-20 px-3 pt-3 sm:px-6 lg:px-8">
+            <header className="apple-topbar-chrome mx-auto flex h-[60px] w-full max-w-[1440px] items-center">
+              <div className="toolbar-inner flex w-full items-center justify-between gap-3 px-4 sm:px-5">
+              {/* Left: Native macOS PanelLeft Sidebar Toggle + Page Title */}
+              <div className="toolbar-location flex min-w-0 items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => setMobileDrawerOpen(true)}
                   aria-label="Abrir menu lateral"
-                  className="retro-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full lg:hidden"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--accent-primary)',
-                  }}
+                  className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-black/[0.06] dark:hover:bg-white/[0.09] lg:hidden"
+                  style={{ color: 'var(--ink-secondary)' }}
                 >
-                  <Menu className="h-4 w-4" />
+                  <Menu className="h-[18px] w-[18px]" />
                 </button>
+
+                {sidebarCollapsed && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={toggleSidebar}
+                      title="Mostrar barra lateral"
+                      aria-label="Mostrar barra lateral"
+                      aria-expanded={!sidebarCollapsed}
+                      className="hidden h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-black/[0.06] dark:hover:bg-white/[0.09] lg:flex"
+                      style={{ color: 'var(--ink-secondary)' }}
+                    >
+                      <PanelLeft className="h-[18px] w-[18px]" />
+                    </button>
+
+                    <span
+                      aria-hidden="true"
+                      className="hidden h-4 w-px lg:block"
+                      style={{ backgroundColor: 'var(--chrome-hairline)' }}
+                    />
+                  </>
+                )}
 
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={activeTab}
-                    initial={{ opacity: 0, y: 4 }}
+                    initial={{ opacity: 0, y: 3 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.16 }}
-                    className="min-w-0"
+                    exit={{ opacity: 0, y: -3 }}
+                    transition={{ duration: 0.14 }}
+                    className="flex min-w-0 items-center gap-2"
                   >
-                    <h1 className="truncate font-display text-lg font-extrabold leading-tight tracking-tight sm:text-xl">
+                    <span className="toolbar-section-icon" aria-hidden="true">
+                      {React.createElement(navItems.find(item => item.id === activeTab)!.icon, { className: 'h-4 w-4' })}
+                    </span>
+                    <span className="truncate font-display text-[15px] font-semibold tracking-tight sm:text-[16px]">
                       {currentPageMeta.title}
-                    </h1>
-                    <p
-                      className="hidden truncate text-xs sm:block"
-                      style={{ color: 'var(--ink-secondary)' }}
-                    >
-                      {currentPageMeta.subtitle}
-                    </p>
+                    </span>
                   </motion.div>
                 </AnimatePresence>
               </div>
 
-              {/* Right: Privacy Eye Toggle + Theme Quick Toggle + Settings Gear Button */}
+              {/* Right: Quick Action Pill + Apple Liquid Glass Grouped Control Capsule */}
               <div className="relative flex shrink-0 items-center gap-2" ref={settingsRef}>
-                <button
-                  type="button"
-                  onClick={toggleHideValues}
-                  title={hideValues ? 'Mostrar valores na dashboard' : 'Ocultar valores na dashboard'}
-                  aria-label={hideValues ? 'Mostrar valores' : 'Ocultar valores'}
-                  aria-pressed={hideValues}
-                  className="retro-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                  style={{
-                    backgroundColor: hideValues ? 'var(--accent-tint-15)' : 'var(--bg-surface)',
-                    color: hideValues ? 'var(--accent-primary)' : 'var(--ink-secondary)',
-                  }}
-                >
-                  {hideValues ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                <button type="button" onClick={() => setCommandOpen(true)} className="toolbar-search" aria-label="Buscar telas e ações (Ctrl K)">
+                  <Search size={16} /><span className="hidden sm:inline">Buscar no MORA</span><kbd className="hidden md:inline">⌘ K / Ctrl K</kbd>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={toggleDarkMode}
-                  title={darkMode ? 'Mudar para Glass Claro' : 'Mudar para Glass Escuro'}
-                  aria-label={darkMode ? 'Mudar para tema claro' : 'Mudar para tema escuro'}
-                  className="retro-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--ink-secondary)',
-                  }}
-                >
-                  {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                </button>
+                <div className="liquid-glass-capsule flex items-center gap-0.5 rounded-full p-1">
+                  <button
+                    type="button"
+                    onClick={toggleHideValues}
+                    title={hideValues ? 'Mostrar valores' : 'Ocultar valores'}
+                    aria-label={hideValues ? 'Mostrar valores' : 'Ocultar valores'}
+                    aria-pressed={hideValues}
+                    className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-all hover:bg-black/[0.06] active:scale-90 dark:hover:bg-white/[0.10]"
+                    style={{
+                      backgroundColor: hideValues ? 'var(--accent-tint-15)' : 'transparent',
+                      color: hideValues ? 'var(--accent-primary)' : 'var(--ink-secondary)',
+                    }}
+                  >
+                    {hideValues ? <EyeOff className="h-[15px] w-[15px]" /> : <Eye className="h-[15px] w-[15px]" />}
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setSettingsOpen((o) => !o)}
-                  title="Configurações"
-                  aria-label="Configurações"
-                  className="retro-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                  style={{
-                    backgroundColor: settingsOpen ? 'var(--accent-primary)' : 'var(--bg-surface)',
-                    color: settingsOpen ? '#ffffff' : 'var(--accent-primary)',
-                  }}
-                >
-                  <Settings
-                    className={`h-4.5 w-4.5 transition-transform duration-300 ${
-                      settingsOpen ? 'rotate-90' : ''
-                    }`}
-                  />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setSettingsOpen((o) => !o)}
+                    title="Central de Controle"
+                    aria-label="Configurações"
+                    className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-all hover:bg-black/[0.06] active:scale-90 dark:hover:bg-white/[0.10]"
+                    style={{
+                      backgroundColor: settingsOpen ? 'var(--accent-primary)' : 'transparent',
+                      color: settingsOpen ? '#ffffff' : 'var(--ink-secondary)',
+                    }}
+                  >
+                    <Settings
+                      className={`h-[15px] w-[15px] transition-transform duration-300 ${
+                        settingsOpen ? 'rotate-90' : ''
+                      }`}
+                    />
+                  </button>
+                </div>
 
                 <AnimatePresence>
                   {settingsOpen && (
                     <motion.div
-                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                      initial={{ opacity: 0, y: 10, scale: 0.95 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                      transition={{ duration: 0.16 }}
-                      className="glass-popover absolute top-full right-0 z-50 mt-3 w-80 overflow-hidden rounded-3xl"
+                      transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                      className="glass-popover absolute top-full right-0 z-50 mt-3 w-80 overflow-hidden rounded-[28px]"
                     >
-                      {/* Dropdown Header */}
+                      {/* Apple Control Center Header */}
                       <div
-                        className="flex items-center justify-between border-b px-4 py-3"
+                        className="flex items-center justify-between border-b px-5 py-3.5"
                         style={{
                           borderColor: 'var(--border-soft)',
-                          backgroundColor: 'var(--accent-tint-10)',
                         }}
                       >
-                        <span className="flex items-center gap-2 font-display text-sm font-bold">
+                        <span className="flex items-center gap-2 font-display text-[14px] font-semibold tracking-tight">
                           <Settings className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
-                          Configurações
+                          Central de Controle
                         </span>
                         <span
-                          className="font-mono text-[10px] font-bold uppercase"
-                          style={{ color: 'var(--ink-secondary)' }}
+                          className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
+                          style={{
+                            backgroundColor: 'var(--accent-tint-10)',
+                            color: 'var(--accent-primary)',
+                          }}
                         >
                           MORA
                         </span>
                       </div>
 
                       <div className="space-y-4 p-4">
-                        {/* 1. Theme Selector */}
+                        {/* Gradient Appearance Picker */}
                         <div>
                           <span
-                            className="mb-2 block font-mono text-[10px] font-bold tracking-wider uppercase"
+                            className="mb-2 block text-[11px] font-semibold"
                             style={{ color: 'var(--ink-secondary)' }}
                           >
-                            Tema da Interface
+                            Gradiente de destaque
                           </span>
-                          <div className="grid grid-cols-2 gap-2">
-                            <button
-                              type="button"
-                              onClick={() => updateSettings({ themeMode: 'light' })}
-                              className="retro-btn flex items-center justify-center gap-1.5 rounded-full py-2 font-mono text-[11px] font-bold"
-                              style={{
-                                backgroundColor: !darkMode
-                                  ? 'var(--accent-primary)'
-                                  : 'var(--bg-surface-alt)',
-                                color: !darkMode ? '#ffffff' : 'var(--ink-primary)',
-                              }}
-                            >
-                              <Sun className="h-3.5 w-3.5" />
-                              Glass Claro
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => updateSettings({ themeMode: 'dark' })}
-                              className="retro-btn flex items-center justify-center gap-1.5 rounded-full py-2 font-mono text-[11px] font-bold"
-                              style={{
-                                backgroundColor: darkMode
-                                  ? 'var(--accent-primary)'
-                                  : 'var(--bg-surface-alt)',
-                                color: darkMode ? '#ffffff' : 'var(--ink-primary)',
-                              }}
-                            >
-                              <Moon className="h-3.5 w-3.5" />
-                              Glass Escuro
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* 2. Accent Color Picker */}
-                        <div className="border-t pt-3.5" style={{ borderColor: 'var(--border-soft)' }}>
-                          <div className="mb-2 flex items-center justify-between font-mono text-[10px] font-bold tracking-wider uppercase">
-                            <span
-                              className="flex items-center gap-1.5"
-                              style={{ color: 'var(--ink-secondary)' }}
-                            >
-                              <Palette
-                                className="h-3.5 w-3.5"
-                                style={{ color: 'var(--accent-primary)' }}
-                              />
-                              Cor de Destaque
-                            </span>
-                            <span style={{ color: 'var(--ink-muted)' }}>
-                              {ACCENT_PRESETS.find(
-                                (p) => p.value.toLowerCase() === accentColor.toLowerCase()
-                              )?.label.replace(' (Padrão)', '') || 'Personalizada'}
-                            </span>
-                          </div>
-                          <div className="grid grid-cols-4 gap-2">
-                            {ACCENT_PRESETS.map((preset) => {
-                              const selected =
-                                accentColor.toLowerCase() === preset.value.toLowerCase();
-                              const shortName = preset.label.replace(' (Padrão)', '');
+                          <div className="grid grid-cols-3 gap-2">
+                            {GRADIENT_PRESETS.map((preset) => {
+                              const selected = preset.id === activeGradient.id;
                               return (
                                 <button
-                                  key={preset.value}
+                                  key={preset.id}
                                   type="button"
-                                  title={preset.label}
-                                  onClick={() => updateSettings({ accentColor: preset.value })}
-                                  className="flex cursor-pointer flex-col items-center gap-1 rounded-xl border p-1 transition-all hover:scale-105"
+                                  aria-pressed={selected}
+                                  onClick={() => handleSelectGradient(preset.id)}
+                                  className="flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border p-2.5 text-center transition-all"
                                   style={{
-                                    borderColor: selected
-                                      ? 'var(--accent-primary)'
-                                      : 'var(--border-soft)',
-                                    backgroundColor: 'var(--bg-surface)',
-                                    boxShadow: selected
-                                      ? '0 0 0 2px var(--accent-ring)'
-                                      : 'none',
+                                    borderColor: selected ? preset.color : 'var(--border-soft)',
+                                    background: selected ? 'var(--accent-tint-10)' : 'var(--bg-surface-alt)',
                                   }}
                                 >
                                   <span
-                                    className="flex h-7 w-full items-center justify-center rounded-lg border border-black/15"
-                                    style={{ backgroundColor: preset.value }}
-                                  >
-                                    {selected && (
-                                      <Check className="h-3.5 w-3.5 text-white drop-shadow" />
-                                    )}
-                                  </span>
-                                  <span
-                                    className="w-full truncate text-center font-mono text-[9px] font-bold tracking-tight"
-                                    style={{ color: 'var(--ink-secondary)' }}
-                                  >
-                                    {shortName}
-                                  </span>
+                                    className="h-6 w-10 rounded-full shadow-xs"
+                                    style={{ background: gradientFill(preset) }}
+                                  />
+                                  <span className="text-[11px] font-semibold">{preset.name}</span>
                                 </button>
                               );
                             })}
                           </div>
-                          <label
-                            className="mt-2.5 flex cursor-pointer items-center justify-between rounded-xl border px-3 py-1.5 font-mono text-[11px] font-semibold"
-                            style={{
-                              borderColor: 'var(--border-soft)',
-                              backgroundColor: 'var(--accent-tint-10)',
-                            }}
-                          >
-                            <span>Cor Personalizada</span>
-                            <input
-                              type="color"
-                              value={accentColor}
-                              onChange={(e) => updateSettings({ accentColor: e.target.value })}
-                              className="h-6 w-11 cursor-pointer rounded border bg-transparent"
-                              style={{ borderColor: 'var(--border-strong)' }}
-                            />
-                          </label>
                         </div>
 
                         {/* 3. Local Database Info */}
@@ -967,11 +847,12 @@ export function App() {
                   )}
                 </AnimatePresence>
               </div>
-            </div>
-          </header>
+              </div>
+            </header>
+          </div>
 
           {/* Main Balanced Content Workspace (flex-1 keeps footer always pinned to bottom) */}
-          <main className="relative z-10 mx-auto w-full max-w-[1440px] flex-1 px-4 pt-5 pb-28 sm:px-7 sm:pt-6 lg:px-10 lg:pb-14">
+          <main id="main-content" tabIndex={-1} className="workspace-content relative z-10 mx-auto w-full max-w-[1440px] flex-1 px-4 pt-5 pb-28 sm:px-7 sm:pt-6 lg:px-10 lg:pb-14">
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeTab}
@@ -984,6 +865,7 @@ export function App() {
                 {activeTab === 'house-bills' && <HouseBillsView state={state} onSaveAccount={updateHouseAccount} onSaveBill={upsertHouseBill} onPaid={markHouseBillPaid} />}
                 {activeTab === 'dashboard' && (
                   <DashboardView
+                    roomsFocusToken={roomsFocusToken}
                     state={state}
                     onSaveRoom={saveRoom}
                     accentColor={accentColor}
@@ -1009,7 +891,7 @@ export function App() {
                     rooms={state.rooms}
                     onManageRooms={() => {
                       setActiveTab('dashboard');
-                      requestAnimationFrame(() => document.getElementById('room-name')?.focus());
+                      setRoomsFocusToken(value => value + 1);
                     }}
                     paymentMethods={paymentMethods}
                     customStores={customStores}
@@ -1027,7 +909,7 @@ export function App() {
                     rooms={state.rooms}
                     onManageRooms={() => {
                       setActiveTab('dashboard');
-                      requestAnimationFrame(() => document.getElementById('room-name')?.focus());
+                      setRoomsFocusToken(value => value + 1);
                     }}
                     paymentMethods={paymentMethods}
                     customStores={customStores}
@@ -1041,62 +923,36 @@ export function App() {
             </AnimatePresence>
           </main>
 
-          {/* Footer follows the selected accent color */}
-          <footer
-            className="relative z-[5] mt-auto pt-10 pb-28 text-white lg:pb-8"
-            style={{ backgroundColor: accentColor }}
-          >
-            <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-7 lg:px-10">
-              <div className="flex flex-col justify-between gap-7 sm:flex-row sm:items-start">
-                <div className="flex items-start gap-3">
-                  <CasaLogo color={accentColor} className="h-10 w-10 shrink-0 drop-shadow-sm" />
-                  <div>
-                    <div className="font-display text-2xl font-extrabold leading-none tracking-tight">
-                      MORA
-                    </div>
-                    <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-white/85">
-                      Gestor completo da sua casa — contas, cartões, finanças, ambientes e conquistas em um só lugar.
-                    </p>
-                  </div>
-                </div>
-                <nav
-                  aria-label="Navegação do rodapé"
-                  className="flex flex-wrap gap-x-5 gap-y-3 text-xs font-semibold"
-                >
-                  {navItems.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleSelectTab(item.id)}
-                      className="cursor-pointer text-white/90 underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </nav>
-              </div>
-              <div className="mt-8 flex flex-col justify-between gap-3 border-t border-white/25 pt-5 font-mono text-[10px] text-white/85 sm:flex-row sm:items-center">
-                <span>© {new Date().getFullYear()} MORA · Gestor completo do seu lar.</span>
-                <span role="status" className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full bg-white ${
-                      syncStatus === 'saving' ? 'animate-pulse' : ''
-                    }`}
-                  />
-                  {syncStatus === 'saving'
-                    ? 'Salvando alterações…'
-                    : syncStatus === 'saved_db'
-                    ? `Dados salvos neste computador${lastSavedAt ? ` · ${lastSavedAt}` : ''}`
-                    : 'Dados salvos neste navegador'}
-                </span>
-              </div>
+          {/* Minimal Apple Status Footer */}
+          <footer className="relative z-[5] mt-auto px-4 pt-2 pb-24 sm:px-6 lg:px-8 lg:pb-6">
+            <div
+              className="mx-auto flex w-full max-w-[1440px] flex-col justify-between gap-2 border-t pt-4 text-[11px] sm:flex-row sm:items-center"
+              style={{ borderColor: 'var(--border-soft)', color: 'var(--ink-muted)' }}
+            >
+              <span>© {new Date().getFullYear()} MORA · Gestor completo do seu lar</span>
+              <span role="status" className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                    syncStatus === 'saving' ? 'animate-pulse' : ''
+                  }`}
+                  style={{
+                    backgroundColor:
+                      syncStatus === 'saving' ? 'var(--accent-amber)' : 'var(--accent-green)',
+                  }}
+                />
+                {syncStatus === 'saving'
+                  ? 'Salvando alterações…'
+                  : syncStatus === 'saved_db'
+                  ? `Salvo localmente${lastSavedAt ? ` · ${lastSavedAt}` : ''}`
+                  : 'Salvo no navegador'}
+              </span>
             </div>
           </footer>
         </div>
 
-        {/* Mobile Floating Liquid-Glass Dock */}
-        <nav className="glass-popover fixed right-3 bottom-3 left-3 z-40 flex items-center justify-around rounded-full p-1.5 lg:hidden">
+        {/* iOS 26 / iPadOS 26 Floating Liquid Glass Dock */}
+        <nav className="liquid-glass-chrome fixed right-3 bottom-3 left-3 z-40 flex items-center justify-around rounded-full p-1.5 lg:hidden">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -1104,15 +960,26 @@ export function App() {
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => handleSelectTab(item.id)}
-                className="flex flex-1 cursor-pointer flex-col items-center gap-0.5 rounded-full py-2 font-mono text-[10px] font-bold transition-colors"
+                className="relative flex flex-1 cursor-pointer flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-semibold transition-colors"
                 style={{
-                  backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
                   color: active ? '#ffffff' : 'var(--ink-secondary)',
                 }}
               >
-                <Icon className="h-4 w-4" />
-                <span>{item.shortLabel}</span>
+                {active && (
+                  <motion.span
+                    layoutId="appleMobileDockLens"
+                    transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                    className="absolute inset-0 rounded-full"
+                    style={{
+                      backgroundColor: 'var(--accent-tint-15)',
+                      boxShadow: 'inset 0 0.5px 0 rgba(255,255,255,0.55)',
+                    }}
+                  />
+                )}
+                <Icon className="relative z-10 h-[17px] w-[17px]" />
+                <span className="relative z-10">{item.shortLabel}</span>
               </button>
             );
           })}
@@ -1284,7 +1151,12 @@ export function App() {
           </form>
         </Modal>
       </div>
-    </ClickSpark>
+    <CommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} onNavigate={handleSelectTab}
+      onNewExpense={handleOpenNewTx} onAppearance={() => {
+        setSidebarCollapsed(false);
+        if (window.innerWidth < 1024) setMobileDrawerOpen(true);
+      }} />
+    </MotionConfig>
     </PrivacyProvider>
   );
 }

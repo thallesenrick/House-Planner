@@ -1,5 +1,8 @@
+import { ProductCollectionCard } from './ProductCollectionCard';
 import { CurrencyInput } from './CurrencyInput';
+import { PageHeader } from './PageHeader';
 import React, { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   Box,
   Edit3,
@@ -16,7 +19,7 @@ import {
 } from 'lucide-react';
 import { Category, CustomStore, HomeProduct, PaymentMethod, ProductStatus, Room } from '../types';
 import { CATEGORIES } from '../data/seed';
-import { AnimatedListItem, BlurText, CountUp, SpotlightCard } from './reactbits';
+import { AnimatedListItem, CountUp, SpotlightCard } from './reactbits';
 import {
   formatBRL,
   formatDateBR,
@@ -24,11 +27,13 @@ import {
   ROOM_BADGE_COLORS,
 } from '../utils/format';
 import { Modal } from './Modal';
-import { Furniture3DThumb, Model3DPicker } from './furniture3d';
+import { ProductVisual } from './ProductVisual';
+import { ProductVisualPicker } from './ProductVisualPicker';
 import { StoreBadge } from './StoreBadge';
 import { StoreSelect } from './StoreSelect';
 import { StatusBadge } from './StatusBadge';
 import { PRODUCT_STATUS_OPTIONS } from '../utils/status';
+import { usePrivacy } from '../contexts/PrivacyContext';
 
 interface ProductsViewProps {
   products: HomeProduct[];
@@ -80,6 +85,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   onUpdate,
   onDelete,
 }) => {
+  const { mask } = usePrivacy();
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [search, setSearch] = useState('');
   const [roomFilter, setRoomFilter] = useState<string>('all');
@@ -136,6 +142,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       model: p.model,
       store: p.store,
       productUrl: p.productUrl,
+      imageUrl: p.imageUrl,
       invoiceUrl: p.invoiceUrl || '',
       category: p.category,
       room: p.room,
@@ -157,7 +164,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name.trim() || !form.brand.trim()) return;
+    if (!form.name.trim()) return;
 
     if (editingId) {
       onUpdate(editingId, form);
@@ -172,467 +179,302 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight">
-            <BlurText text="Gerência de Produtos" />
-          </h1>
-          <p className="mt-1 text-sm" style={{ color: 'var(--ink-secondary)' }}>
-            Cadastro completo dos bens da casa com link do produto, marca, modelo, número de série, nota fiscal e garantia.
-          </p>
-        </div>
-
+    <div className="collection-view products-view space-y-6">
+      {/* Apple Large Header */}
+      <PageHeader eyebrow="Seu lar, em detalhes" title="Produtos" subtitle="Tudo o que é seu. Organizado e cuidado.">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="glass-pill inline-flex rounded-full p-1">
-            <button
-              type="button"
-              onClick={() => setViewMode('cards')}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-bold transition-colors"
-              style={{
-                backgroundColor: viewMode === 'cards' ? 'var(--accent-primary)' : 'transparent',
-                color: viewMode === 'cards' ? '#ffffff' : 'var(--ink-secondary)',
-              }}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              Fichas
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-bold transition-colors"
-              style={{
-                backgroundColor: viewMode === 'table' ? 'var(--accent-primary)' : 'transparent',
-                color: viewMode === 'table' ? '#ffffff' : 'var(--ink-secondary)',
-              }}
-            >
-              <Table2 className="h-3.5 w-3.5" />
-              Planilha
-            </button>
+          <div className="wallet-workspace-tabs" role="tablist" aria-label="Modo de exibição">
+            {([
+              { id: 'cards', label: 'Galeria', icon: LayoutGrid },
+              { id: 'table', label: 'Lista', icon: Table2 },
+            ] as const).map((opt) => {
+              const Icon = opt.icon;
+              const active = viewMode === opt.id;
+              return (
+                <button key={opt.id} type="button" role="tab" aria-selected={active} onClick={() => setViewMode(opt.id)} data-active={active}>
+                  {active && <motion.span layoutId="products-view-tab-indicator" className="wallet-tab-indicator" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           <button
             type="button"
             onClick={openNew}
-            className="retro-btn inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-bold text-white"
-            style={{ backgroundColor: 'var(--accent-primary)' }}
+            className="btn-shimmer inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2.5 text-[12.5px] font-semibold text-white"
           >
             <Plus className="h-4 w-4" />
-            Cadastrar Produto
+            Novo produto
           </button>
         </div>
-      </div>
+      </PageHeader>
 
-      {/* KPI Strip */}
+      {/* Apple Health-Style KPI Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <SpotlightCard className="p-5">
+        <SpotlightCard interactive={false} className="p-5">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] uppercase" style={{ color: 'var(--ink-secondary)' }}>
+            <span className="text-[12.5px] font-medium" style={{ color: 'var(--ink-secondary)' }}>
               Patrimônio Catalogado
             </span>
             <span
-              className="flex h-8 w-8 items-center justify-center rounded-lg border"
+              className="flex h-8 w-8 items-center justify-center rounded-full"
               style={{
-                borderColor: 'var(--accent-border-30)',
-                backgroundColor: 'var(--accent-tint-10)',
+                backgroundColor: 'var(--accent-tint-15)',
                 color: 'var(--accent-primary)',
               }}
             >
               <Box className="h-4 w-4" />
             </span>
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold">
+          <div className="mt-2.5 font-display text-[26px] font-semibold tracking-[-0.03em] tabular-nums">
             <CountUp to={stats.totalValue} currency />
           </div>
-          <p className="mt-1 font-mono text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+          <p className="mt-1 text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
             {stats.totalCount} produto(s) registrado(s)
           </p>
         </SpotlightCard>
 
-        <SpotlightCard className="p-5">
+        <SpotlightCard interactive={false} className="p-5">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] uppercase" style={{ color: 'var(--ink-secondary)' }}>
+            <span className="text-[12.5px] font-medium" style={{ color: 'var(--ink-secondary)' }}>
               Garantias Ativas
             </span>
             <span
-              className="flex h-8 w-8 items-center justify-center rounded-lg border"
+              className="flex h-8 w-8 items-center justify-center rounded-full"
               style={{
-                borderColor: 'var(--accent-border-30)',
-                backgroundColor: 'var(--accent-tint-10)',
-                color: 'var(--accent-primary)',
+                backgroundColor: 'rgba(52, 199, 89, 0.14)',
+                color: 'var(--accent-green)',
               }}
             >
               <ShieldCheck className="h-4 w-4" />
             </span>
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold" style={{ color: 'var(--accent-green)' }}>
+          <div
+            className="mt-2.5 font-display text-[26px] font-semibold tracking-[-0.03em] tabular-nums"
+            style={{ color: 'var(--accent-green)' }}
+          >
             {stats.activeWarranties} / {stats.totalCount}
           </div>
-          <p className="mt-1 font-mono text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+          <p className="mt-1 text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
             Monitoramento automático pela data da compra
           </p>
         </SpotlightCard>
 
-        <SpotlightCard className="p-5">
+        <SpotlightCard interactive={false} className="p-5">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] uppercase" style={{ color: 'var(--ink-secondary)' }}>
+            <span className="text-[12.5px] font-medium" style={{ color: 'var(--ink-secondary)' }}>
               Em Entrega / Trânsito
             </span>
             <span
-              className="flex h-8 w-8 items-center justify-center rounded-lg border"
+              className="flex h-8 w-8 items-center justify-center rounded-full"
               style={{
-                borderColor: 'var(--accent-border-30)',
-                backgroundColor: 'var(--accent-tint-10)',
-                color: 'var(--accent-primary)',
+                backgroundColor: 'rgba(255, 149, 0, 0.14)',
+                color: 'var(--accent-amber)',
               }}
             >
               <Truck className="h-4 w-4" />
             </span>
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold" style={{ color: 'var(--accent-amber)' }}>
+          <div
+            className="mt-2.5 font-display text-[26px] font-semibold tracking-[-0.03em] tabular-nums"
+            style={{ color: stats.inDelivery > 0 ? 'var(--accent-amber)' : 'var(--ink-primary)' }}
+          >
             {stats.inDelivery} {stats.inDelivery === 1 ? 'pedido' : 'pedidos'}
           </div>
-          <p className="mt-1 font-mono text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+          <p className="mt-1 text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
             Aguardando chegada na residência
           </p>
         </SpotlightCard>
       </div>
 
-      {/* Filters */}
-      <SpotlightCard interactive={false} className="p-4">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-          <div className="relative md:col-span-5">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
-              style={{ color: 'var(--ink-muted)' }}
-            />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por produto, marca, modelo, loja, serial..."
-              className="retro-input w-full rounded-xl py-2 pr-3 pl-9 text-xs"
-            />
-          </div>
-          <div className="md:col-span-2">
-            <select
-              value={roomFilter}
-              onChange={(e) => setRoomFilter(e.target.value)}
-              className="retro-input w-full rounded-xl px-3 py-2 text-xs"
-            >
-              <option value="all">Todos Cômodos</option>
-              {rooms.map((r) => (
-                <option key={r} value={r}>{r}</option>
-              ))}
-            </select>
-          </div>
-          <div className="md:col-span-3">
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="retro-input w-full rounded-xl px-3 py-2 text-xs"
-            >
-              <option value="all">Todas Categorias</option>
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
-          </div>
-          <div className="md:col-span-2">
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="retro-input w-full rounded-xl px-3 py-2 text-xs"
-            >
-              <option value="all">Todos Status</option>
-              {PRODUCT_STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
+      {/* Apple Borderless Search & Filter Bar */}
+      <div className="apple-filter-dock grid grid-cols-1 gap-2.5 md:grid-cols-12">
+        <div className="relative md:col-span-5">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2"
+            style={{ color: 'var(--ink-muted)' }}
+          />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por produto, marca, modelo, loja ou serial..."
+            className="apple-search-field w-full py-2.5 pr-4 pl-10 text-[13px]"
+          />
         </div>
-      </SpotlightCard>
+        <div className="md:col-span-2">
+          <select
+            value={roomFilter}
+            onChange={(e) => setRoomFilter(e.target.value)}
+            className="apple-select-pill w-full px-3.5 py-2.5 text-[12.5px] font-medium"
+          >
+            <option value="all">Todos cômodos</option>
+            {rooms.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="md:col-span-3">
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="apple-select-pill w-full px-3.5 py-2.5 text-[12.5px] font-medium"
+          >
+            <option value="all">Todas categorias</option>
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="md:col-span-2">
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="apple-select-pill w-full px-3.5 py-2.5 text-[12.5px] font-medium"
+          >
+            <option value="all">Todos status</option>
+            {PRODUCT_STATUS_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
 
-      {/* Cards OR Table */}
+      {/* Apple Support Cards OR Apple Data Table */}
       {filtered.length === 0 ? (
-        <SpotlightCard interactive={false} className="p-10 text-center">
-          <Box className="mx-auto mb-2.5 h-8 w-8 opacity-50" style={{ color: 'var(--accent-primary)' }} />
-          <h3 className="font-display text-base font-bold">Nenhum produto comprado cadastrado ainda</h3>
-          <p className="mx-auto mt-1 max-w-md font-mono text-xs" style={{ color: 'var(--ink-secondary)' }}>
-            Cadastre os produtos que você já comprou para acompanhar nota fiscal, link, marca, modelo e prazo de garantia — ou converta itens da Wishlist.
+        <SpotlightCard interactive={false} className="p-12 text-center">
+          <div
+            className="mx-auto mb-3.5 flex h-12 w-12 items-center justify-center rounded-full"
+            style={{ background: 'var(--accent-tint-10)', color: 'var(--accent-primary)' }}
+          >
+            <Box className="h-5 w-5" />
+          </div>
+          <h3 className="font-display text-lg font-semibold">Nenhum produto cadastrado</h3>
+          <p className="mx-auto mt-1.5 max-w-md text-[13px]" style={{ color: 'var(--ink-secondary)' }}>
+            Cadastre os produtos já adquiridos para acompanhar nota fiscal, link, marca, modelo e prazo de garantia — ou converta itens da Wishlist.
           </p>
           <button
             type="button"
             onClick={openNew}
-            className="retro-btn mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-mono text-xs font-bold text-white"
-            style={{ backgroundColor: 'var(--accent-primary)' }}
+            className="btn-shimmer mt-5 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-5 py-2.5 text-[13px] font-semibold text-white"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-4 w-4" />
             Cadastrar Produto
           </button>
         </SpotlightCard>
       ) : viewMode === 'cards' ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((prod, idx) => {
-            const warranty = getWarrantyInfo(prod.purchaseDate, prod.warrantyMonths);
-            return (
-              <AnimatedListItem key={prod.id} index={idx}>
-                <SpotlightCard className="flex h-full flex-col justify-between p-5">
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <span
-                        className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10px] font-bold uppercase"
-                        style={{
-                          borderColor: 'var(--border-strong)',
-                          backgroundColor: 'var(--bg-surface-alt)',
-                        }}
-                      >
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: ROOM_BADGE_COLORS[prod.room] }}
-                        />
-                        {prod.room}
-                      </span>
-                      <StatusBadge status={prod.status} />
-                    </div>
-
-                    <div className="mt-3">
-                      <Furniture3DThumb
-                        modelId={prod.model3d}
-                        colors={prod.model3dColors}
-                        onColorsChange={(model3dColors) =>
-                          onUpdate(prod.id, { model3dColors })
-                        }
-                        size="banner"
-                        title={prod.name}
-                      />
-                    </div>
-
-                    <h3 className="mt-3 font-display text-lg font-bold leading-snug">
-                      {prod.name}
-                    </h3>
-                    <p className="mt-0.5 font-mono text-xs" style={{ color: 'var(--ink-secondary)' }}>
-                      <strong className="text-[var(--ink-primary)]">{prod.brand}</strong>
-                      {prod.model ? ` · ${prod.model}` : ''}
-                    </p>
-
-                    {/* Spec Box */}
-                    <div
-                      className="mt-3.5 grid grid-cols-2 gap-2 rounded-xl border p-3 font-mono text-[11px]"
-                      style={{
-                        borderColor: 'var(--border-strong)',
-                        backgroundColor: 'var(--accent-tint-15)',
-                      }}
-                    >
-                      <div>
-                        <span className="block text-[10px] uppercase" style={{ color: 'var(--ink-muted)' }}>
-                          Valor Pago
-                        </span>
-                        <span className="text-sm font-bold tabular-nums">
-                          {formatBRL(prod.pricePaid)}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="block text-[10px] uppercase" style={{ color: 'var(--ink-muted)' }}>
-                          Compra / Loja
-                        </span>
-                        <span className="truncate block font-semibold">
-                          {formatDateBR(prod.purchaseDate)}
-                        </span>
-                        <div className="mt-0.5 text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
-                          <StoreBadge store={prod.store} size="xs" />
-                        </div>
-                      </div>
-                      <div className="col-span-2 border-t pt-2" style={{ borderColor: 'var(--border-soft)' }}>
-                        <div className="flex items-center justify-between">
-                          <span
-                            className="inline-flex items-center gap-1 font-semibold"
-                            style={{
-                              color: warranty.active ? 'var(--accent-green)' : 'var(--ink-muted)',
-                            }}
-                          >
-                            <ShieldCheck className="h-3.5 w-3.5" />
-                            {warranty.label}
-                          </span>
-                          <div className="flex items-center gap-0.5">
-                            {[1, 2, 3, 4, 5].map((s) => (
-                              <Star
-                                key={s}
-                                className="h-3 w-3"
-                                fill={s <= prod.rating ? '#d4941e' : 'none'}
-                                stroke={s <= prod.rating ? '#d4941e' : 'var(--ink-muted)'}
-                              />
-                            ))}
-                          </div>
-                        </div>
-                        {prod.serialNumber && (
-                          <div className="mt-1 text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                            S/N: {prod.serialNumber}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {prod.notes && (
-                      <p className="mt-3 text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-                        {prod.notes}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Footer links & actions */}
-                  <div
-                    className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3.5"
-                    style={{ borderColor: 'var(--border-soft)' }}
-                  >
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {prod.productUrl && (
-                        <a
-                          href={prod.productUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold hover:opacity-80"
-                          style={{ borderColor: 'var(--border-strong)' }}
-                        >
-                          Produto <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
-                      {prod.invoiceUrl && (
-                        <a
-                          href={prod.invoiceUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold hover:opacity-80"
-                          style={{ borderColor: 'var(--border-soft)' }}
-                        >
-                          <FileText className="h-3 w-3" /> NF-e
-                        </a>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(prod)}
-                        className="rounded-lg border p-1.5 hover:bg-black/5 cursor-pointer"
-                        style={{ borderColor: 'var(--border-soft)' }}
-                        aria-label="Editar produto"
-                      >
-                        <Edit3 className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDelete(prod.id)}
-                        className="rounded-lg border p-1.5 hover:bg-red-500/10 cursor-pointer"
-                        style={{ borderColor: 'var(--border-soft)', color: 'var(--accent-berry)' }}
-                        aria-label="Excluir produto"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                </SpotlightCard>
-              </AnimatedListItem>
-            );
-          })}
+        <div className="wish-gallery">
+          {filtered.map((prod, idx) => (
+            <AnimatedListItem key={prod.id} index={idx}>
+              <ProductCollectionCard product={prod} onEdit={() => openEdit(prod)} onDelete={() => onDelete(prod.id)} onUpdate={patch => onUpdate(prod.id, patch)} />
+            </AnimatedListItem>
+          ))}
         </div>
       ) : (
         <SpotlightCard interactive={false} className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
+            <table className="apple-table">
               <thead>
-                <tr
-                  className="border-b font-mono text-[11px] uppercase"
-                  style={{
-                    borderColor: 'var(--border-soft)',
-                    backgroundColor: 'var(--accent-tint-06)',
-                    color: 'var(--ink-primary)',
-                  }}
-                >
-                  <th className="px-4 py-3">Produto / Modelo</th>
-                  <th className="px-4 py-3">Marca</th>
-                  <th className="px-4 py-3">Cômodo</th>
-                  <th className="px-4 py-3">Loja / Link</th>
-                  <th className="px-4 py-3">Garantia</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Valor Pago</th>
-                  <th className="px-4 py-3 text-right">Ações</th>
+                <tr>
+                  <th>Produto / Modelo</th>
+                  <th>Marca</th>
+                  <th>Cômodo</th>
+                  <th>Loja / Link</th>
+                  <th>Garantia</th>
+                  <th>Status</th>
+                  <th className="text-right">Valor Pago</th>
+                  <th className="text-right">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y" style={{ borderColor: 'var(--border-soft)' }}>
+              <tbody>
                 {filtered.map((prod) => {
                   const warranty = getWarrantyInfo(prod.purchaseDate, prod.warrantyMonths);
                   return (
-                    <tr key={prod.id} className="hover:bg-black/[0.03] dark:hover:bg-white/[0.03]">
-                      <td className="px-4 py-3">
+                    <tr key={prod.id}>
+                      <td>
                         <div className="flex items-center gap-3">
-                          <Furniture3DThumb
-                            modelId={prod.model3d}
+                          <ProductVisual
+                            imageUrl={prod.imageUrl}
+                        modelId={prod.model3d}
                             colors={prod.model3dColors}
-                            onColorsChange={(model3dColors) =>
-                              onUpdate(prod.id, { model3dColors })
-                            }
+                            onColorsChange={(model3dColors) => onUpdate(prod.id, { model3dColors })}
                             size="sm"
                             title={prod.name}
                           />
                           <div>
-                            <div className="font-semibold text-[13px]">{prod.name}</div>
-                            <div className="font-mono text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                            <div className="font-semibold leading-snug">{prod.name}</div>
+                            <div className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                               {prod.model} {prod.serialNumber ? `· S/N ${prod.serialNumber}` : ''}
                             </div>
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3 font-semibold">{prod.brand}</td>
-                      <td className="px-4 py-3 font-mono text-[11px]">{prod.room}</td>
-                      <td className="px-4 py-3">
+                      <td className="font-medium">{prod.brand}</td>
+                      <td>
+                        <span
+                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
+                          style={{ backgroundColor: 'var(--bg-surface-alt)' }}
+                        >
+                          <span
+                            className="h-1.5 w-1.5 rounded-full"
+                            style={{ backgroundColor: ROOM_BADGE_COLORS[prod.room] || 'var(--accent-primary)' }}
+                          />
+                          {prod.room}
+                        </span>
+                      </td>
+                      <td>
                         {prod.productUrl ? (
                           <a
                             href={prod.productUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 font-mono text-[11px] underline"
+                            className="inline-flex items-center gap-1.5 text-[12px] font-medium transition-opacity hover:opacity-75"
                             style={{ color: 'var(--accent-blue)' }}
                           >
                             <StoreBadge store={prod.store || 'Abrir'} size="xs" />
-                            <ExternalLink className="h-3 w-3" />
+                            <ExternalLink className="h-3 w-3 opacity-75" />
                           </a>
                         ) : prod.store ? (
                           <StoreBadge store={prod.store} size="xs" />
                         ) : (
-                          <span>—</span>
+                          <span style={{ color: 'var(--ink-muted)' }}>—</span>
                         )}
                       </td>
                       <td
-                        className="px-4 py-3 font-mono text-[11px]"
+                        className="text-[12px] font-medium"
                         style={{ color: warranty.active ? 'var(--accent-green)' : 'var(--ink-muted)' }}
                       >
                         {warranty.label}
                       </td>
-                      <td className="px-4 py-3">
+                      <td>
                         <StatusBadge status={prod.status} />
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-bold tabular-nums">
-                        {formatBRL(prod.pricePaid)}
+                      <td className="whitespace-nowrap text-right font-semibold tabular-nums">
+                        {mask(formatBRL(prod.pricePaid))}
                       </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1">
+                      <td className="whitespace-nowrap text-right">
+                        <div className="inline-flex items-center gap-0.5">
                           <button
                             type="button"
                             onClick={() => openEdit(prod)}
-                            className="rounded-lg border p-1.5 cursor-pointer"
-                            style={{ borderColor: 'var(--border-soft)' }}
+                            className="apple-icon-btn"
+                            aria-label="Editar produto"
                           >
                             <Edit3 className="h-3.5 w-3.5" />
                           </button>
                           <button
                             type="button"
                             onClick={() => onDelete(prod.id)}
-                            className="rounded-lg border p-1.5 cursor-pointer"
-                            style={{ borderColor: 'var(--border-soft)', color: 'var(--accent-berry)' }}
+                            className="apple-icon-btn apple-icon-btn-danger"
+                            aria-label="Excluir produto"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -651,13 +493,15 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingId ? 'Editar Ficha de Produto' : 'Cadastrar Novo Produto da Casa'}
-        subtitle="Ficha completa com modelo 3D, cores personalizadas, marca, modelo, links, garantia, pagamento e avaliação"
+        title={editingId ? 'Editar produto' : 'Novo produto'}
+        subtitle="Adicione uma foto e os detalhes da compra. Você pode completar o restante depois."
         maxWidthClass="max-w-5xl"
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {!rooms.length && <div className="bg-[var(--bg-surface-alt)] rounded-xl border border-dashed p-4 text-sm"><p>Crie um c?modo antes de cadastrar este registro.</p><button type="button" className="retro-btn mt-3 rounded-lg px-3 py-2 font-bold" onClick={onManageRooms}>Cadastrar c?modo na dashboard</button></div>}
-          <Model3DPicker
+        <form onSubmit={handleSubmit} className="product-editor space-y-4">
+          {!rooms.length && <div className="bg-[var(--bg-surface-alt)] rounded-xl border border-dashed p-4 text-sm"><p>Crie um cômodo antes de cadastrar este registro.</p><button type="button" className="retro-btn mt-3 rounded-lg px-3 py-2 font-bold" onClick={onManageRooms}>Criar ambiente</button></div>}
+          <ProductVisualPicker
+            imageUrl={form.imageUrl}
+            onImageChange={(imageUrl) => setForm((f) => ({ ...f, imageUrl }))}
             value={form.model3d || 'decoracao'}
             colors={form.model3dColors}
             onChange={(model3d) => setForm((f) => ({ ...f, model3d }))}
@@ -679,80 +523,14 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
             </div>
             <div>
               <label className="mb-1 block font-mono text-[11px] font-semibold uppercase">
-                Marca *
+                Marca
               </label>
               <input
-                required
                 type="text"
                 value={form.brand}
                 onChange={(e) => setForm((f) => ({ ...f, brand: e.target.value }))}
                 placeholder="Ex: Brastemp, Oster, LG..."
                 className="retro-input w-full rounded-xl px-3 py-2 text-sm"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div>
-              <label className="mb-1 block font-mono text-[11px] font-semibold uppercase">
-                Modelo / SKU
-              </label>
-              <input
-                type="text"
-                value={form.model}
-                onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))}
-                placeholder="Ex: BRE57AK 127V"
-                className="retro-input w-full rounded-xl px-3 py-2 text-xs"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block font-mono text-[11px] font-semibold uppercase">
-                Loja / Fornecedor
-              </label>
-              <StoreSelect
-                value={form.store}
-                onChange={(store) => setForm((f) => ({ ...f, store }))}
-                customStores={customStores}
-                onAddStore={onAddStore}
-              />
-            </div>
-            <div>
-              <label className="mb-1 block font-mono text-[11px] font-semibold uppercase">
-                Número de Série (S/N)
-              </label>
-              <input
-                type="text"
-                value={form.serialNumber}
-                onChange={(e) => setForm((f) => ({ ...f, serialNumber: e.target.value }))}
-                placeholder="Opcional"
-                className="retro-input w-full rounded-xl px-3 py-2 font-mono text-xs"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block font-mono text-[11px] font-semibold uppercase">
-                Link do Produto (URL)
-              </label>
-              <input
-                type="url"
-                value={form.productUrl}
-                onChange={(e) => setForm((f) => ({ ...f, productUrl: e.target.value }))}
-                placeholder="https://loja.com.br/produto..."
-                className="retro-input w-full rounded-xl px-3 py-2 font-mono text-xs"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block font-mono text-[11px] font-semibold uppercase">
-                Link da Nota Fiscal / Manual (URL)
-              </label>
-              <input
-                type="url"
-                value={form.invoiceUrl}
-                onChange={(e) => setForm((f) => ({ ...f, invoiceUrl: e.target.value }))}
-                placeholder="https://drive.google.com/..."
-                className="retro-input w-full rounded-xl px-3 py-2 font-mono text-xs"
               />
             </div>
           </div>
@@ -920,6 +698,74 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
               className="retro-input w-full rounded-xl px-3 py-2 text-xs"
             />
           </div>
+
+          <details><summary>Mais detalhes · modelo, loja e documentos</summary><div className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block font-mono text-[11px] font-semibold uppercase">
+                Modelo / SKU
+              </label>
+              <input
+                type="text"
+                value={form.model}
+                onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))}
+                placeholder="Ex: BRE57AK 127V"
+                className="retro-input w-full rounded-xl px-3 py-2 text-xs"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-mono text-[11px] font-semibold uppercase">
+                Loja / Fornecedor
+              </label>
+              <StoreSelect
+                value={form.store}
+                onChange={(store) => setForm((f) => ({ ...f, store }))}
+                customStores={customStores}
+                onAddStore={onAddStore}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-mono text-[11px] font-semibold uppercase">
+                Número de Série (S/N)
+              </label>
+              <input
+                type="text"
+                value={form.serialNumber}
+                onChange={(e) => setForm((f) => ({ ...f, serialNumber: e.target.value }))}
+                placeholder="Opcional"
+                className="retro-input w-full rounded-xl px-3 py-2 font-mono text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block font-mono text-[11px] font-semibold uppercase">
+                Link do Produto (URL)
+              </label>
+              <input
+                type="url"
+                value={form.productUrl}
+                onChange={(e) => setForm((f) => ({ ...f, productUrl: e.target.value }))}
+                placeholder="https://loja.com.br/produto..."
+                className="retro-input w-full rounded-xl px-3 py-2 font-mono text-xs"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-mono text-[11px] font-semibold uppercase">
+                Link da Nota Fiscal / Manual (URL)
+              </label>
+              <input
+                type="url"
+                value={form.invoiceUrl}
+                onChange={(e) => setForm((f) => ({ ...f, invoiceUrl: e.target.value }))}
+                placeholder="https://drive.google.com/..."
+                className="retro-input w-full rounded-xl px-3 py-2 font-mono text-xs"
+              />
+            </div>
+          </div>
+
+          </div></details>
 
           {!editingId && (
             <label

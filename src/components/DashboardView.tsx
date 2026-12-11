@@ -1,3 +1,5 @@
+import { ProductVisual } from './ProductVisual';
+import { HeroRoom3D } from './HeroRoom3D';
 import { CurrencyInput } from './CurrencyInput';
 import { RoomManager, EmptyChart } from './RoomManager';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -5,6 +7,7 @@ import { AnimatePresence, motion, useAnimate, useReducedMotion } from 'framer-mo
 import {
   ArrowDownRight,
   ArrowUpRight,
+  BarChart3,
   Box,
   Calendar,
   ChevronLeft,
@@ -12,7 +15,9 @@ import {
   Clock,
   CreditCard as CreditCardIcon,
   Heart,
+  Home,
   Layers,
+  LayoutGrid,
   Palette,
   Pause,
   Play,
@@ -37,9 +42,9 @@ import {
   WishlistItem,
 } from '../types';
 import { CARD_COLORS, CATEGORIES } from '../data/seed';
+import { getGradientPreset } from '../data/appearance';
 import {
   AnimatedListItem,
-  BlurText,
   CountUp,
   SpotlightCard,
 } from './reactbits';
@@ -56,7 +61,6 @@ import {
   ColorLayersPanel,
   FURNITURE_3D_MAP,
   Furniture3DCanvas,
-  Furniture3DThumb,
 } from './furniture3d';
 import { StoreBadge } from './StoreBadge';
 import { StoreSelect } from './StoreSelect';
@@ -82,11 +86,11 @@ import {
   getAvailableMonths,
   getDefaultDashboardMonth,
 } from '../utils/dashboardMetrics';
-import { HeroRoom3D } from './HeroRoom3D';
 import { BANK_ISSUERS, BankLogo } from './BankLogo';
 import { CreditCardSummary, CreditCardVisual } from './CreditCardVisual';
 
 interface DashboardViewProps {
+  roomsFocusToken?: number;
   section?: 'dashboard' | 'cards' | 'history';
   state: CasaState;
   onSaveRoom: (name: string, previous?: string) => void;
@@ -131,6 +135,7 @@ const emptyInvoicePurchaseForm = () => ({
 export const DashboardView: React.FC<DashboardViewProps> = ({
   state,
   section = 'dashboard',
+  roomsFocusToken = 0,
   onSaveRoom,
   accentColor,
   onNavigate,
@@ -147,6 +152,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   customStores,
   onAddStore,
 }) => {
+  const [dashboardMode, setDashboardMode] = useState<'summary' | 'insights' | 'home'>('summary');
+  useEffect(() => {
+    if (!roomsFocusToken) return;
+    setDashboardMode('home');
+    const frame = requestAnimationFrame(() => document.getElementById('room-name')?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [roomsFocusToken]);
   const reducedMotion = useReducedMotion();
   const { fmt: formatBRL } = usePrivacy();
   const [budgetModalOpen, setBudgetModalOpen] = useState(false);
@@ -225,6 +237,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [filteredVitrineItems, featuredIndex]);
 
   const isVitrineTimerPaused =
+    dashboardMode !== 'home' ||
     vitrinePaused ||
     vitrineHoverPaused ||
     featuredColorModalOpen ||
@@ -891,8 +904,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       className="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        {tx.model3d ? (
-                          <Furniture3DThumb
+                        {tx.imageUrl || tx.model3d ? (
+                          <ProductVisual
+                            imageUrl={tx.imageUrl}
                             modelId={tx.model3d}
                             colors={tx.model3dColors}
                             onColorsChange={(model3dColors) =>
@@ -984,37 +998,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {section === 'cards' && cardsPanel}
       {section === 'history' && historyPanel}
       {section === 'dashboard' && <>
-      {/* COMPACT HERO BANNER — Left Title & Pill CTAs + Right Compact Live 3D Room */}
-      <div className="hero-stage grid grid-cols-1 items-center gap-4 lg:grid-cols-12">
-        <div className="relative z-10 lg:col-span-6">
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <div
-              className="inline-flex items-center gap-2 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider"
-              style={{
-                borderColor: 'var(--accent-border-30)',
-                backgroundColor: 'var(--accent-tint-10)',
-                color: 'var(--accent-primary)',
-              }}
+      {/* Calm interior composition behind the home overview. */}
+      <div className="overview-hero overview-hero-editorial hero-stage grid grid-cols-1 items-center gap-5 lg:grid-cols-12">
+        <div className="overview-copy relative z-10 lg:col-span-6">
+          <div className="mb-1.5 flex flex-wrap items-center gap-2">
+            <span
+              className="overview-house-label text-xs font-semibold"
+              style={{ color: 'var(--accent-primary)' }}
             >
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: 'var(--accent-primary)' }}
-              />
-              MORA · Gestor de Casa // {state.settings.houseName || 'Minha Casa'}
-            </div>
-
+              {state.settings.houseName || 'Minha Casa'}
+            </span>
             {monthSummary.deltaPct !== null && (
               <span
-                className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold"
+                className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums"
                 style={{
-                  borderColor:
-                    monthSummary.deltaAmount <= 0
-                      ? 'rgba(22, 163, 74, 0.3)'
-                      : 'rgba(239, 68, 68, 0.3)',
                   backgroundColor:
                     monthSummary.deltaAmount <= 0
-                      ? 'rgba(22, 163, 74, 0.1)'
-                      : 'rgba(239, 68, 68, 0.1)',
+                      ? 'rgba(36, 138, 61, 0.12)'
+                      : 'rgba(215, 0, 21, 0.11)',
                   color:
                     monthSummary.deltaAmount <= 0
                       ? 'var(--accent-green)'
@@ -1027,23 +1028,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </div>
 
-          <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl lg:leading-[1.12]">
-            <BlurText text="Central da Sua Casa" />
+          <h1 className="font-display text-2xl font-bold tracking-[-0.03em] sm:text-[32px] sm:leading-[1.12]">
+            Sua casa, em dia.
           </h1>
-          <p className="mt-1.5 max-w-lg text-xs leading-relaxed sm:text-sm" style={{ color: 'var(--ink-secondary)' }}>
-            Cartões, contas de casa, categorias em destaque, parcelamentos e planejamento dos ambientes em um só lugar.
+          <p className="mt-1.5 max-w-lg text-[13.5px] leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+            Um olhar para o presente. Espaço para os seus planos, contas e conquistas.
           </p>
 
-          <div className="mt-3.5 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={onOpenNewTx}
-              className="retro-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-white"
-              style={{ backgroundColor: 'var(--accent-primary)' }}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Novo Gasto
-            </button>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -1052,19 +1044,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 setEmergencyReserve(state.settings.emergencyReserve); setReserveGoal(state.settings.reserveGoal ?? 0);
                 setBudgetModalOpen(true);
               }}
-              className="retro-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"
-              style={{
-                backgroundColor: 'var(--accent-tint-15)',
-                color: 'var(--ink-primary)',
-              }}
+              className="liquid-glass-capsule inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-medium transition-transform active:scale-[0.97]"
+              style={{ color: 'var(--ink-primary)' }}
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" style={{ color: 'var(--accent-primary)' }} />
+              <SlidersHorizontal className="h-3.5 w-3.5" style={{ color: 'var(--ink-secondary)' }} />
               Orçamento
             </button>
 
-            {/* Seletor de Competência inline */}
+            {/* Apple Liquid Glass Month Stepper */}
             <div
-              className="glass-pill inline-flex items-center gap-0.5 rounded-full px-1 py-0.5"
+              className="liquid-glass-capsule inline-flex items-center gap-0.5 rounded-full px-1 py-0.5"
               aria-label="Selecionar competência da dashboard"
             >
               <button
@@ -1072,12 +1061,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 disabled={!canPrevMonth}
                 onClick={() => canPrevMonth && setSelectedMonth(availableMonths[monthIdx + 1])}
                 aria-label="Mês anterior"
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-35 dark:hover:bg-white/10"
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-white/10"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </button>
-              <label className="inline-flex items-center gap-1.5 px-1.5 font-mono text-[11px] font-bold">
-                <Calendar className="h-3 w-3" style={{ color: 'var(--accent-primary)' }} />
+              <label className="inline-flex items-center gap-1.5 px-1.5 text-[12px] font-semibold">
+                <Calendar className="h-3.5 w-3.5" style={{ color: 'var(--accent-primary)' }} />
                 <select
                   aria-label="Competência da dashboard"
                   value={activeMonth}
@@ -1085,7 +1074,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   className="cursor-pointer bg-transparent pr-1 outline-none"
                 >
                   {availableMonths.map((m) => (
-                    <option key={m} value={m} style={{ color: '#0f172a' }}>
+                    <option key={m} value={m} style={{ color: '#1d1d1f' }}>
                       {formatMonthLabel(m, 'long')}
                     </option>
                   ))}
@@ -1096,7 +1085,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 disabled={!canNextMonth}
                 onClick={() => canNextMonth && setSelectedMonth(availableMonths[monthIdx - 1])}
                 aria-label="Próximo mês"
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-35 dark:hover:bg-white/10"
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-white/10"
               >
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
@@ -1104,22 +1093,53 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        {/* Compact Live 3D Cozy Living Room Vignette reacting to Accent Color */}
-        <motion.div initial={reducedMotion ? false : { opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }} className="hero-showcase relative isolate min-w-0 lg:col-span-6">
-          <div aria-hidden="true" className="hero-orbit hero-orbit-one" />
-          <div aria-hidden="true" className="hero-orbit hero-orbit-two" />
-          <HeroRoom3D accentColor={accentColor} className="h-[185px] w-full sm:h-[215px] xl:h-[235px]" />
-          <button type="button" onClick={() => onNavigate('wishlist')} className="hero-float hero-float-one retro-card flex items-center gap-2 rounded-xl px-2.5 py-2 text-left">
-            <span className="hero-float-icon"><Heart className="h-3.5 w-3.5" /></span>
-            <span><span className="block font-mono text-[8.5px] uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>Wishlist</span><span className="block text-[11px] font-bold">{state.wishlist.filter(item => item.status !== 'comprado').length} desejos</span></span>
-          </button>
-          <button type="button" onClick={() => onNavigate('products')} className="hero-float hero-float-two retro-card flex items-center gap-2 rounded-xl px-2.5 py-2 text-left">
-            <span className="hero-float-icon"><Box className="h-3.5 w-3.5" /></span>
-            <span><span className="block text-[11px] font-bold">{state.products.length} {state.products.length === 1 ? 'produto' : 'produtos'}</span><span className="block font-mono text-[8.5px]" style={{ color: 'var(--ink-muted)' }}>{state.rooms.length} ambientes</span></span>
-          </button>
-        </motion.div>
+        <div className="home-room-stage lg:col-span-6" role="img" aria-label="Sala aconchegante em 3D nos tons de destaque com um gatinho que pula na poltrona e dorme">
+          <HeroRoom3D
+            accentColor={accentColor}
+            gradientStart={getGradientPreset(state.settings.accentGradient).start}
+            gradientEnd={getGradientPreset(state.settings.accentGradient).end}
+            className="h-full w-full"
+          />
+        </div>
       </div>
 
+      <div className="wallet-workspace-tabs dashboard-switcher" role="tablist" aria-label="Seções da visão geral">
+        {(
+          [
+            { id: 'summary', label: 'Resumo', icon: LayoutGrid },
+            { id: 'insights', label: 'Análises', icon: BarChart3 },
+            { id: 'home', label: 'Ambientes', icon: Home, badge: state.rooms.length },
+          ] as const
+        ).map((item) => {
+          const Icon = item.icon;
+          const active = dashboardMode === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              data-active={active}
+              onClick={() => setDashboardMode(item.id)}
+            >
+              {active && (
+                <motion.span
+                  layoutId="home-dashboard-tab-indicator"
+                  className="wallet-tab-indicator"
+                  transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                />
+              )}
+              <Icon size={15} />
+              <span>{item.label}</span>
+              {'badge' in item && item.badge > 0 && (
+                <span className="wallet-tab-badge tabular-nums">{item.badge}</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <section className="dashboard-section space-y-6" aria-label={dashboardMode === 'summary' ? 'Resumo' : dashboardMode === 'insights' ? 'Análises' : 'Ambientes'}>
+      {dashboardMode === 'summary' && <>
       {/* Primary Executive KPIs */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
@@ -1197,7 +1217,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             action: () => onNavigate('cards'),
           },
           {
-            title: 'Wishlist da casa',
+            title: 'Desejos da casa',
             badge:
               monthSummary.wishlistPixSavings > 0
                 ? `-${formatBRL(monthSummary.wishlistPixSavings)} PIX`
@@ -1225,7 +1245,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
                     style={{
                       background: 'var(--accent-tint-10)',
                       color: 'var(--accent-primary)',
@@ -1234,14 +1254,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <metric.icon className="h-4 w-4" />
                   </span>
                   <span
-                    className="truncate text-xs font-semibold"
+                    className="truncate text-[13px] font-medium"
                     style={{ color: 'var(--ink-secondary)' }}
                   >
                     {metric.title}
                   </span>
                 </div>
                 <span
-                  className="shrink-0 rounded-full px-2 py-0.5 font-mono text-[9px] font-bold tabular-nums"
+                  className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums"
                   style={{
                     backgroundColor: 'var(--accent-tint-10)',
                     color: 'var(--accent-primary)',
@@ -1250,11 +1270,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   {metric.badge}
                 </span>
               </div>
-              <div className="mt-3.5 font-mono text-2xl font-bold tracking-tight">
+              <div className="mt-3 font-display text-[26px] font-semibold leading-none tracking-[-0.025em] tabular-nums">
                 <CountUp to={metric.value} currency />
               </div>
               <p
-                className="mt-1 truncate font-mono text-[10px]"
+                className="mt-1.5 truncate text-[11.5px]"
                 style={{ color: 'var(--ink-muted)' }}
               >
                 {metric.subline}
@@ -1265,56 +1285,131 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         ))}
       </div>
 
-      {/* VITRINE 3D DA CASA — Filter Pills + Left Featured Live 3D Stage + Right Carousel */}
+      {/* RADAR OPERACIONAL: Cartões & Limites (Left) + Agenda de Vencimentos & Contas da Casa (Right) */}
+      <CardsAndDueRadar
+        state={state}
+        activeMonth={activeMonth}
+        onNavigate={onNavigate}
+      />
+
+      {/* SMART INSIGHTS STRIP — Automatic High-Signal Highlights */}
+      <SmartInsightsStrip
+        state={state}
+        activeMonth={activeMonth}
+        onNavigate={onNavigate}
+        onOpenBudget={() => {
+          setHouseName(state.settings.houseName);
+          setMonthlyHomeBudget(state.settings.monthlyHomeBudget);
+          setEmergencyReserve(state.settings.emergencyReserve);
+          setReserveGoal(state.settings.reserveGoal ?? 0);
+          setBudgetModalOpen(true);
+        }}
+      />
+
+      </>}
+      {dashboardMode === 'insights' && <>
+      {/* GESTÃO DA CASA: Quantia Gasta por Cartão (Left) + Contas de Casa & Fixos (Right) */}
+      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
+        <SpendByCardChartCard
+          state={state}
+          activeMonth={activeMonth}
+          accentColor={accentColor}
+          onNavigate={onNavigate}
+        />
+        <HouseBillsChartCard
+          state={state}
+          activeMonth={activeMonth}
+          accentColor={accentColor}
+          onNavigate={onNavigate}
+        />
+      </div>
+
+      {/* CATEGORIAS EM DESTAQUE: Maiores Gastos do Mês com Logos (Left) + Donut & Raio-X (Right) */}
+      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
+        <TopCategoriesChartCard
+          state={state}
+          activeMonth={activeMonth}
+          accentColor={accentColor}
+          onNavigate={onNavigate}
+        />
+        {(state.transactions.some(t => t.type === 'expense' && (t.invoiceMonth ?? t.date.slice(0, 7)) === activeMonth) || state.installments.some(p => p.paidInstallments < p.totalInstallments) || state.wishlist.some(w => w.status !== 'comprado')) ? (
+          <CategoryDonutCard
+            state={state}
+            accentColor={accentColor}
+            activeMonth={activeMonth}
+          />
+        ) : (
+          <EmptyChart
+            title="Distribuição do orçamento"
+            description="Adicione seu primeiro lançamento para descobrir como o orçamento se distribui."
+            action="Cadastrar lançamento"
+            onClick={onOpenNewTx}
+          />
+        )}
+      </div>
+
+      {/* COMPORTAMENTO DE GASTOS: Ritmo Diário/Semanal/Mensal (Left) + Top Estabelecimentos/Maiores/Recentes (Right) */}
+      <SpendingBehaviorRow
+        state={state}
+        activeMonth={activeMonth}
+        accentColor={accentColor}
+        onNavigate={onNavigate}
+      />
+
+      {/* ROW 3: Projeção Futura 8 Meses (Left) + Reserva do Lar por Mês (Right) */}
+      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
+        {(state.wishlist.some(w => w.status !== 'comprado') || state.installments.some(p => p.paidInstallments < p.totalInstallments)) ? (<OrganicLineCard
+          state={state}
+          accentColor={accentColor}
+          activeMonth={activeMonth}
+        />) : <EmptyChart title="Planos que ganham forma" description="Seus desejos e parcelamentos vão desenhar este gráfico. Comece cadastrando um item." action="Ir para a wishlist" onClick={() => onNavigate('wishlist')} />}
+        <ReserveChartCard state={state} accentColor={accentColor} activeMonth={activeMonth} />
+      </div>
+
+      </>}
+      {dashboardMode === 'home' && <>
+      {/* VITRINE 3D DA CASA — Clean Apple Showcase Card */}
       {state.wishlist.filter((w) => w.status !== 'comprado').length > 0 && (
         <SpotlightCard
           interactive={false}
           className="p-5"
-          style={{
-            backgroundImage: 'linear-gradient(var(--accent-tint-15), var(--accent-tint-15))',
-          }}
         >
-          {/* Header Row: Title + Room Filter Pills */}
+          {/* Header Row: Title + Apple Segmented Room Filters */}
           <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex items-start gap-2.5">
+            <div className="flex items-center gap-2.5">
               <span
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-[1.5px]"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
                 style={{
-                  borderColor: 'var(--accent-border-30)',
-                  backgroundColor: 'var(--bg-surface)',
+                  backgroundColor: 'var(--accent-tint-10)',
                   color: 'var(--accent-primary)',
                 }}
               >
-                <Box className="h-4.5 w-4.5" />
+                <Box className="h-4 w-4" />
               </span>
               <div>
-                <h2 className="font-display text-lg font-bold tracking-tight">
+                <h2 className="font-display text-[16px] font-semibold tracking-tight">
                   Vitrine 3D da Casa
                 </h2>
-                <p className="font-mono text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-                  Explore o modelo 3D do móvel ou eletrodoméstico, inspecione em 360° e personalize cores.
+                <p className="text-[12px]" style={{ color: 'var(--ink-secondary)' }}>
+                  Explore os itens planejados em 360° e personalize acabamentos.
                 </p>
               </div>
             </div>
 
-            {/* Room / Category Filter Pills */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            {/* Apple Segmented Room / Category Filter Pills */}
+            <div className="apple-segmented max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {VITRINE_FILTERS.map((tab) => {
                 const active = vitrineFilter === tab;
                 return (
                   <button
                     key={tab}
                     type="button"
+                    data-active={active}
                     onClick={() => {
                       setVitrineFilter(tab);
                       setFeaturedWishId(null);
                     }}
-                    className="cursor-pointer rounded-full border px-3 py-1 font-mono text-[11px] font-bold transition-all"
-                    style={{
-                      borderColor: active ? 'var(--accent-primary)' : 'var(--border-strong)',
-                      backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-surface)',
-                      color: active ? '#ffffff' : 'var(--ink-primary)',
-                    }}
+                    className="apple-segmented-btn shrink-0"
                   >
                     {tab}
                   </button>
@@ -1592,8 +1687,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                       : 'BAIXA'}
                                   </span>
                                 </div>
-                                <Furniture3DThumb
-                                  modelId={w.model3d}
+                                <ProductVisual
+                                  imageUrl={w.imageUrl}
+                            modelId={w.model3d}
                                   colors={w.model3dColors}
                                   onColorsChange={(model3dColors) =>
                                     onUpdateWishlistItem(w.id, { model3dColors })
@@ -1665,85 +1761,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </SpotlightCard>
       )}
 
-      {/* SMART INSIGHTS STRIP — Automatic High-Signal Highlights */}
-      <SmartInsightsStrip
-        state={state}
-        activeMonth={activeMonth}
-        onNavigate={onNavigate}
-        onOpenBudget={() => {
-          setHouseName(state.settings.houseName);
-          setMonthlyHomeBudget(state.settings.monthlyHomeBudget);
-          setEmergencyReserve(state.settings.emergencyReserve);
-          setReserveGoal(state.settings.reserveGoal ?? 0);
-          setBudgetModalOpen(true);
-        }}
-      />
-
-      {/* GESTÃO DA CASA: Quantia Gasta por Cartão (Left) + Contas de Casa & Fixos (Right) */}
-      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
-        <SpendByCardChartCard
-          state={state}
-          activeMonth={activeMonth}
-          accentColor={accentColor}
-          onNavigate={onNavigate}
-        />
-        <HouseBillsChartCard
-          state={state}
-          activeMonth={activeMonth}
-          accentColor={accentColor}
-          onNavigate={onNavigate}
-        />
-      </div>
-
-      {/* CATEGORIAS EM DESTAQUE: Maiores Gastos do Mês com Logos (Left) + Donut & Raio-X (Right) */}
-      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
-        <TopCategoriesChartCard
-          state={state}
-          activeMonth={activeMonth}
-          accentColor={accentColor}
-          onNavigate={onNavigate}
-        />
-        {(state.transactions.some(t => t.type === 'expense' && (t.invoiceMonth ?? t.date.slice(0, 7)) === activeMonth) || state.installments.some(p => p.paidInstallments < p.totalInstallments) || state.wishlist.some(w => w.status !== 'comprado')) ? (
-          <CategoryDonutCard
-            state={state}
-            accentColor={accentColor}
-            activeMonth={activeMonth}
-          />
-        ) : (
-          <EmptyChart
-            title="Distribuição do orçamento"
-            description="Adicione seu primeiro lançamento para descobrir como o orçamento se distribui."
-            action="Cadastrar lançamento"
-            onClick={onOpenNewTx}
-          />
-        )}
-      </div>
-
-      {/* COMPORTAMENTO DE GASTOS: Ritmo Diário/Semanal/Mensal (Left) + Top Estabelecimentos/Maiores/Recentes (Right) */}
-      <SpendingBehaviorRow
-        state={state}
-        activeMonth={activeMonth}
-        accentColor={accentColor}
-        onNavigate={onNavigate}
-      />
-
-      {/* RADAR OPERACIONAL: Cartões & Limites (Left) + Agenda de Vencimentos & Contas da Casa (Right) */}
-      <CardsAndDueRadar
-        state={state}
-        activeMonth={activeMonth}
-        onNavigate={onNavigate}
-      />
-
-      {/* ROW 3: Projeção Futura 8 Meses (Left) + Reserva do Lar por Mês (Right) */}
-      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
-        {(state.wishlist.some(w => w.status !== 'comprado') || state.installments.some(p => p.paidInstallments < p.totalInstallments)) ? (<OrganicLineCard
-          state={state}
-          accentColor={accentColor}
-          activeMonth={activeMonth}
-        />) : <EmptyChart title="Planos que ganham forma" description="Seus desejos e parcelamentos vão desenhar este gráfico. Comece cadastrando um item." action="Ir para a wishlist" onClick={() => onNavigate('wishlist')} />}
-        <ReserveChartCard state={state} accentColor={accentColor} activeMonth={activeMonth} />
-      </div>
-
       {/* ROW 4: Wishlist por Loja / Prioridade (Full or Paired with Rooms below) */}
       <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
         {(state.wishlist.some(w => w.status !== 'comprado')) ? (<StoreBarCard
@@ -1771,10 +1788,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
                     <div className="flex items-start gap-2.5">
                       <span
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[1.5px]"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
                         style={{
-                          borderColor: 'var(--accent-border-30)',
-                          backgroundColor: 'var(--accent-tint-15)',
+                          backgroundColor: 'var(--accent-tint-10)',
                           color: 'var(--accent-primary)',
                         }}
                       >
@@ -1787,7 +1803,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             : 'Wishlist por Cômodo'}
                         </h3>
                         <p
-                          className="font-mono text-[11px]"
+                          className="text-[12px]"
                           style={{ color: 'var(--ink-secondary)' }}
                         >
                           {effectiveRoomMode === 'spending'
@@ -1797,40 +1813,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       </div>
                     </div>
 
-                    <div
-                      className="inline-flex rounded-full border p-0.5 font-mono text-[10px] font-bold"
-                      style={{
-                        borderColor: 'var(--border-strong)',
-                        backgroundColor: 'var(--bg-surface-alt)',
-                      }}
-                    >
+                    <div className="apple-segmented">
                       <button
                         type="button"
+                        data-active={effectiveRoomMode === 'wishlist'}
                         onClick={() => setRoomViewMode('wishlist')}
-                        className="cursor-pointer rounded-full px-2.5 py-0.5 transition-colors"
-                        style={{
-                          backgroundColor:
-                            effectiveRoomMode === 'wishlist'
-                              ? 'var(--accent-primary)'
-                              : 'transparent',
-                          color:
-                            effectiveRoomMode === 'wishlist' ? '#fff' : 'var(--ink-secondary)',
-                        }}
+                        className="apple-segmented-btn"
                       >
                         Planejado
                       </button>
                       <button
                         type="button"
+                        data-active={effectiveRoomMode === 'spending'}
                         onClick={() => setRoomViewMode('spending')}
-                        className="cursor-pointer rounded-full px-2.5 py-0.5 transition-colors"
-                        style={{
-                          backgroundColor:
-                            effectiveRoomMode === 'spending'
-                              ? 'var(--accent-primary)'
-                              : 'transparent',
-                          color:
-                            effectiveRoomMode === 'spending' ? '#fff' : 'var(--ink-secondary)',
-                        }}
+                        className="apple-segmented-btn"
                       >
                         Gastos do Mês
                       </button>
@@ -1949,6 +1945,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           );
         })()}
       </div>
+
+      </>}
+      </section>
 
       {/* Featured 3D Color Customizer Modal */}
       {featuredItem && (
@@ -2498,6 +2497,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 };
 
 function KpiProgress({ value, label }: { value: number; label: string }) {
- const reduced = useReducedMotion(); const percent = Math.max(0, Math.min(100, value));
- return <div className="mt-3"><div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="h-2 overflow-hidden rounded-full" style={{background:'var(--bg-inset)'}}><motion.div initial={{width:reduced ? percent+'%' : '0%'}} animate={{width:percent+'%'}} transition={{duration:reduced ? 0 : .65, ease:'easeOut'}} className="h-full rounded-full" style={{background:'var(--accent-primary)'}} /></div></div>;
+  const reduced = useReducedMotion();
+  const percent = Math.max(0, Math.min(100, value));
+  return (
+    <div className="mt-3">
+      <div
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        className="h-1.5 overflow-hidden rounded-full"
+        style={{ background: 'var(--bg-inset)' }}
+      >
+        <motion.div
+          initial={{ width: reduced ? percent + '%' : '0%' }}
+          animate={{ width: percent + '%' }}
+          transition={{ duration: reduced ? 0 : 0.65, ease: 'easeOut' }}
+          className="h-full rounded-full"
+          style={{ background: 'var(--accent-primary)' }}
+        />
+      </div>
+    </div>
+  );
 }

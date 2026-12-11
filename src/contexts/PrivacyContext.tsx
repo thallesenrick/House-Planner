@@ -6,6 +6,7 @@ interface PrivacyContextValue {
   toggleHideValues: () => void;
   fmt: (value: number) => string;
   fmtAxis: (value: number) => string;
+  mask: (formatted: string) => string;
   maskText: (text: string) => string;
 }
 
@@ -16,6 +17,7 @@ const defaultValue: PrivacyContextValue = {
   toggleHideValues: () => {},
   fmt: (value) => formatBRL(value),
   fmtAxis: (value) => `R$${value}`,
+  mask: (formatted) => formatted,
   maskText: (text) => text,
 };
 
@@ -31,6 +33,7 @@ export const PrivacyProvider: React.FC<{
     toggleHideValues,
     fmt: (v) => (hideValues ? MASK : formatBRL(v)),
     fmtAxis: (v) => (hideValues ? '•••' : `R$${v}`),
+    mask: (formatted) => (hideValues ? MASK : formatted),
     maskText: (text) =>
       hideValues ? text.replace(/-?R\$\s*[\d.,]+/g, MASK) : text,
   };

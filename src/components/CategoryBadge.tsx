@@ -6,11 +6,10 @@ export function CategoryBadge({ category }: { category: Category }) {
   const color = CATEGORY_COLORS[category] ?? '#64748b';
   return (
     <span
-      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold"
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium"
       style={{
         color,
-        backgroundColor: `color-mix(in srgb, ${color} 13%, transparent)`,
-        borderColor: `color-mix(in srgb, ${color} 26%, transparent)`,
+        backgroundColor: `color-mix(in srgb, ${color} 11%, transparent)`,
       }}
     >
       <CategoryVisualMark category={category} size="xs" />

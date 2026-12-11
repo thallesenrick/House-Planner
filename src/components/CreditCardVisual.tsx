@@ -152,10 +152,10 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
             <BankLogo issuer={card.issuer} color={logoColor} className="h-5 w-6" />
           </div>
           <div className="min-w-0">
-            <div className="truncate font-display text-xs font-bold leading-tight">
+            <div className="truncate font-display text-[13px] font-semibold tracking-[-0.015em] leading-tight">
               {card.label || issuerMeta.defaultLabel}
             </div>
-            <div className="font-mono text-[9px] uppercase tracking-wider" style={{ color: fgMuted }}>
+            <div className="text-[9.5px] font-medium uppercase tracking-[0.06em]" style={{ color: fgMuted }}>
               {issuerMeta.name}
             </div>
           </div>
@@ -164,13 +164,13 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
         <div className="flex items-center gap-1.5 shrink-0">
           {!previewOnly && (
             <span
-              className="rounded-md px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase"
+              className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
               style={{
                 backgroundColor: card.paidThisMonth
-                  ? 'rgba(22, 163, 74, 0.92)'
-                  : 'rgba(0, 0, 0, 0.3)',
+                  ? 'rgba(52, 199, 89, 0.9)'
+                  : 'rgba(0, 0, 0, 0.28)',
                 color: '#FFFFFF',
-                border: '1px solid rgba(255,255,255,0.2)',
+                border: '0.5px solid rgba(255,255,255,0.24)',
               }}
             >
               {card.paidThisMonth ? 'Pago' : `Vence dia ${card.dueDay}`}
@@ -277,29 +277,29 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
           <Wifi className="h-3.5 w-3.5 rotate-90 opacity-75" />
         </div>
 
-        <div className="font-mono text-xs font-semibold tracking-[0.16em] tabular-nums">
+        <div className="text-[13px] font-semibold tracking-[0.14em] tabular-nums">
           •••• •••• •••• {card.last4 || '0000'}
         </div>
       </div>
 
       {/* Compact Bottom Invoice & Limit Strip */}
       <div
-        className="relative z-10 rounded-xl border border-white/20 px-3 py-2 backdrop-blur-xs"
-        style={{ backgroundColor: lightSurface ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.22)' }}
+        className="relative z-10 rounded-2xl border border-white/20 px-3.5 py-2.5 backdrop-blur-sm"
+        style={{ backgroundColor: lightSurface ? 'rgba(255,255,255,0.48)' : 'rgba(0,0,0,0.24)' }}
       >
         <div className="flex items-end justify-between gap-2">
           <div>
-            <span className="block font-mono text-[8px] uppercase tracking-wider" style={{ color: fgMuted }}>
+            <span className="block text-[9.5px] font-medium" style={{ color: fgMuted }}>
               {previewOnly ? 'Limite' : 'Fatura Atual'}
             </span>
-            <span className="font-mono text-base font-bold tabular-nums leading-tight">
+            <span className="font-display text-[17px] font-bold tracking-[-0.02em] tabular-nums leading-tight">
               {formatBRL(previewOnly ? card.limit : card.totalInvoice)}
             </span>
           </div>
 
           {!previewOnly && (
             <span
-              className="font-mono text-[9px] font-bold tabular-nums"
+              className="text-[10.5px] font-semibold tabular-nums"
               style={{ color: fgMuted }}
             >
               {card.utilization.toFixed(0)}% usado
@@ -308,7 +308,7 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
         </div>
 
         {!previewOnly && (
-          <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-black/25">
+          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-black/25">
             <div
               className="h-full rounded-full transition-all duration-500"
               style={{
@@ -320,7 +320,7 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
         )}
 
         <div
-          className="mt-1.5 flex items-center justify-between font-mono text-[9px]"
+          className="mt-1.5 flex items-center justify-between text-[10px] font-medium tabular-nums"
           style={{ color: fgMuted }}
         >
           <span>Lim. {formatBRL(card.limit)}</span>

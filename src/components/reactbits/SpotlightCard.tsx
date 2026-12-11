@@ -30,33 +30,26 @@ export const SpotlightCard: React.FC<SpotlightCardProps> = ({
 
   return (
     <motion.div
-      initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+      initial={reducedMotion ? false : { opacity: 0, y: 10 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.08 }}
-      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+      viewport={{ once: true, amount: 0.05 }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       ref={divRef}
       onClick={onClick}
       onMouseMove={handleMouseMove}
       onMouseEnter={() => setOpacity(1)}
       onMouseLeave={() => setOpacity(0)}
       style={style}
-      className={`retro-card relative overflow-hidden rounded-3xl ${
+      className={`retro-card relative overflow-hidden rounded-[22px] ${
         interactive ? 'retro-card-interactive' : ''
       } ${className}`}
     >
-      {/* Subtle top liquid-glass specular sheen */}
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-px opacity-80"
-        style={{
-          background:
-            'linear-gradient(90deg, transparent 5%, rgba(255,255,255,0.9) 50%, transparent 95%)',
-        }}
-      />
-      <div
+        aria-hidden="true"
         className="pointer-events-none absolute inset-0 transition-opacity duration-300 ease-out"
         style={{
           opacity,
-          background: `radial-gradient(380px circle at ${position.x}px ${position.y}px, ${spotlightColor}, transparent 72%)`,
+          background: `radial-gradient(320px circle at ${position.x}px ${position.y}px, ${spotlightColor}, transparent 72%)`,
         }}
       />
       <div className="relative z-10 h-full">{children}</div>

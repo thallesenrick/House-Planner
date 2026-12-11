@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
@@ -20,14 +20,45 @@ export const Modal: React.FC<ModalProps> = ({
   maxWidthClass = 'max-w-2xl',
   children,
 }) => {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const subtitleId = useId();
   useEffect(() => {
     if (!open) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const frame = requestAnimationFrame(() => {
+      const panel = panelRef.current;
+      (panel?.querySelector<HTMLElement>('input, select, textarea') ?? panel?.querySelector<HTMLElement>('button') ?? panel)?.focus();
+    });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      const panel = panelRef.current;
+      // Only the topmost dialog handles focus and dismissal.
+      const dialogs = document.querySelectorAll('[role="dialog"]');
+      if (dialogs[dialogs.length - 1] !== panel) return;
+      if (e.key === 'Escape') { e.preventDefault(); closeRef.current(); }
+      if (e.key === 'Tab' && panel) {
+        const items = Array.from(panel.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex="0"]'))
+          .filter(item => !item.hasAttribute('disabled') && item.getClientRects().length > 0);
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (!first) { e.preventDefault(); panel.focus(); }
+        else if (e.shiftKey && (document.activeElement === first || document.activeElement === panel)) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus();
+    };
+  }, [open]);
+
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   if (typeof document === 'undefined') return null;
 
@@ -39,30 +70,45 @@ export const Modal: React.FC<ModalProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
             onClick={onClose}
-            className="fixed inset-0 bg-slate-950/35 backdrop-blur-md"
+            className="fixed inset-0 bg-black/32 backdrop-blur-xl"
           />
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            aria-describedby={subtitle ? subtitleId : undefined}
+            tabIndex={-1}
+            initial={{ opacity: 0, scale: 0.94, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 10 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className={`glass-popover relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl ${maxWidthClass}`}
+            exit={{ opacity: 0, scale: 0.95, y: 12 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+            className={`glass-popover relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-[28px] ${maxWidthClass}`}
           >
+            {/* Top Liquid Glass specular bevel */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-6 top-0 h-px opacity-90"
+              style={{
+                background:
+                  'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.92) 50%, transparent 100%)',
+              }}
+            />
+
             <div
               className="flex items-start justify-between gap-4 border-b px-6 py-4"
-              style={{
-                borderColor: 'var(--border-soft)',
-                backgroundColor: 'var(--accent-tint-06)',
-              }}
+              style={{ borderColor: 'var(--border-soft)' }}
             >
               <div>
-                <h2 className="font-display text-lg font-bold tracking-tight">
+                <h2 id={titleId} className="font-display text-lg font-bold tracking-tight">
                   {title}
                 </h2>
                 {subtitle && (
                   <p
-                    className="mt-0.5 font-mono text-xs"
+                    id={subtitleId}
+                    className="mt-0.5 text-xs"
                     style={{ color: 'var(--ink-secondary)' }}
                   >
                     {subtitle}
@@ -73,8 +119,8 @@ export const Modal: React.FC<ModalProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Fechar"
-                className="retro-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-                style={{ backgroundColor: 'var(--bg-surface)' }}
+                className="liquid-glass-capsule flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105 active:scale-95"
+                style={{ color: 'var(--ink-secondary)' }}
               >
                 <X className="h-4 w-4" />
               </button>

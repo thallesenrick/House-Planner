@@ -1,0 +1,1019 @@
+/* ==========================================================================
+   Apple Wallet / Apple Card — iOS 26 & macOS Tahoe Liquid Glass Styling
+   ========================================================================== */
+
+.wallet-collection-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.wallet-collection-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.wallet-collection-heading h2 > span {
+  min-width: 24px;
+  padding: 2px 8px;
+  background: var(--lg-track-bg, var(--bg-inset));
+  border-radius: 9999px;
+  color: var(--ink-secondary);
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.wallet-collection-heading p {
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  margin-top: 2px;
+}
+
+.wallet-month-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 15px;
+  border-radius: 9999px;
+  background: var(--lg-capsule-bg, var(--liquid-glass-bg));
+  border: 0.5px solid var(--glass-border);
+  color: var(--accent-primary);
+  box-shadow: var(--lg-capsule-shadow, none);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+}
+
+.wallet-month-control select {
+  color: var(--ink-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  background: transparent;
+  cursor: pointer;
+  max-width: 200px;
+  outline: none;
+}
+
+/* Horizontal Apple Wallet Mini-Card Switcher */
+.wallet-account-rail {
+  padding: 4px 2px 10px;
+  margin-top: 12px;
+  scroll-snap-type: x proximity;
+}
+
+.wallet-account-chip {
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  background: var(--lg-card-bg, var(--bg-surface));
+  box-shadow: var(--lg-card-shadow, none);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  scroll-snap-align: start;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.wallet-account-chip:hover {
+  border-color: color-mix(in srgb, var(--account-color) 35%, var(--glass-border));
+}
+
+.wallet-account-mini-card {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 32px;
+  border-radius: 9px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--account-color) 88%, #ffffff 12%) 0%,
+    color-mix(in srgb, var(--account-color) 82%, #0c1020 18%) 100%
+  );
+  border: 0.5px solid rgba(255, 255, 255, 0.36);
+  box-shadow:
+    0 6px 14px -6px color-mix(in srgb, var(--account-color) 65%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.wallet-account-mini-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.28) 0%, transparent 52%);
+  pointer-events: none;
+}
+
+.wallet-account-chip[aria-pressed="true"] {
+  border-color: transparent;
+}
+
+.wallet-account-selection {
+  position: absolute;
+  inset: -1px;
+  border-radius: 20px;
+  background: var(--lg-pill-active-bg, var(--bg-surface-solid));
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--account-color) 65%, var(--accent-primary)),
+    0 12px 26px -14px color-mix(in srgb, var(--account-color) 50%, transparent);
+}
+
+/* Main Apple Wallet Showcase Stage */
+.wallet-showcase {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: 28px;
+  background: var(--lg-card-bg, var(--bg-surface));
+  box-shadow: var(--lg-card-shadow, var(--glass-shadow));
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+}
+
+.wallet-card-theater {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 40px 36px 28px;
+  min-height: 365px;
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 35%, color-mix(in srgb, var(--wallet-brand) 14%, transparent), transparent 72%);
+}
+
+.wallet-card-halo {
+  position: absolute;
+  width: 64%;
+  height: 76px;
+  left: 18%;
+  top: 63%;
+  background: var(--wallet-brand);
+  filter: blur(42px);
+  opacity: 0.24;
+  z-index: -1;
+}
+
+.wallet-card-perspective {
+  width: 100%;
+  max-width: 404px;
+  perspective: 1300px;
+}
+
+.wallet-card-tilt {
+  transform-style: preserve-3d;
+}
+
+.wallet-flip-button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 24px;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wallet-card-rotor {
+  display: block;
+  width: 100%;
+  position: relative;
+  aspect-ratio: 1.586;
+  transform-style: preserve-3d;
+}
+
+.wallet-card-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 24px;
+  padding: 24px 26px;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translateZ(0.1px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow:
+    0 26px 46px -22px color-mix(in srgb, var(--wallet-brand) 68%, #000000),
+    0 8px 18px -8px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.2);
+}
+
+.wallet-card-front {
+  background:
+    radial-gradient(ellipse 90% 80% at 92% -10%, rgba(255, 255, 255, 0.26), transparent 58%),
+    radial-gradient(ellipse 70% 70% at 0% 100%, rgba(0, 0, 0, 0.28), transparent 62%),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--wallet-brand) 90%, #ffffff 10%) 0%,
+      color-mix(in srgb, var(--wallet-brand) 82%, #0e1326 18%) 52%,
+      color-mix(in srgb, var(--wallet-brand) 58%, #070a14 42%) 100%
+    );
+}
+
+.wallet-card-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: soft-light;
+}
+
+.wallet-card-art {
+  position: absolute;
+  height: 290px;
+  width: 290px;
+  top: -148px;
+  right: -120px;
+  border: 34px solid rgba(255, 255, 255, 0.055);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 36px rgba(255, 255, 255, 0.028),
+    0 0 0 88px rgba(255, 255, 255, 0.015);
+  pointer-events: none;
+}
+
+.wallet-card-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+}
+
+.wallet-bank-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 0.5px solid rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(10px);
+  flex-shrink: 0;
+}
+
+.wallet-card-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wallet-card-name small {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+
+.wallet-contactless {
+  transform: rotate(90deg);
+  opacity: 0.72;
+}
+
+.wallet-card-middle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+}
+
+.wallet-card-kind {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  opacity: 0.82;
+}
+
+.wallet-pass-badge {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 0.5px solid rgba(255, 255, 255, 0.26);
+}
+
+/* Realistic Brushed Titanium-Gold EMV Chip */
+.wallet-chip {
+  display: flex;
+  width: 42px;
+  height: 31px;
+  border: 0.75px solid rgba(255, 255, 255, 0.45);
+  border-radius: 8px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #f3e4be 0%, #c8b07b 48%, #ebe0c4 100%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6), 0 2px 5px rgba(0, 0, 0, 0.18);
+}
+
+.wallet-chip i {
+  width: 33.333%;
+  border: 0.5px solid rgba(72, 56, 26, 0.28);
+}
+
+.wallet-chip i:nth-child(2) {
+  border-block: 8px solid rgba(235, 222, 186, 0.72);
+}
+
+.wallet-card-bottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-end;
+  position: relative;
+}
+
+.wallet-card-bottom small {
+  display: block;
+  font-size: 10px;
+  font-weight: 500;
+  opacity: 0.68;
+  margin-bottom: 4px;
+}
+
+.wallet-card-bottom strong {
+  font-size: 19px;
+  letter-spacing: 0.14em;
+  font-weight: 600;
+}
+
+.wallet-card-owner {
+  font-size: 11px;
+  font-weight: 500;
+  text-align: right;
+  max-width: 42%;
+  opacity: 0.88;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Authentic Hapvida Digital Health Card Face inside Apple Wallet Stage */
+.wallet-card-hapvida {
+  padding: 0;
+  background: #ffffff;
+  color: #223263;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow:
+    0 24px 44px -22px rgba(34, 50, 99, 0.24),
+    0 6px 16px -6px rgba(15, 23, 42, 0.1),
+    inset 0 1px 0 #ffffff;
+}
+
+.wallet-hapvida-upper {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 20px 24px 12px;
+}
+
+.wallet-hapvida-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 13px;
+  border-radius: 9999px;
+  background: #d7f3fc;
+  color: #243462;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.wallet-hapvida-plan {
+  display: block;
+  margin-top: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #5c6984;
+}
+
+.wallet-hapvida-holder {
+  display: block;
+  margin-top: 2px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  color: #223263;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wallet-hapvida-meta {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.wallet-hapvida-meta > span {
+  min-width: 0;
+}
+
+.wallet-hapvida-meta small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #6b7791;
+}
+
+.wallet-hapvida-meta strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #223263;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+
+.wallet-hapvida-code-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wallet-hapvida-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: #4a5a7f;
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+}
+
+.wallet-hapvida-copy:hover {
+  background: #edf2f9;
+}
+
+.wallet-hapvida-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 26%;
+  min-height: 54px;
+  overflow: hidden;
+}
+
+.wallet-hapvida-titular {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  padding: 4px 13px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #243462;
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+}
+
+.wallet-account-mini-card[data-issuer="health"] {
+  background: linear-gradient(180deg, #ffffff 0%, #ffffff 70%, #fdb913 70%, #f15a29 100%);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 4px 10px -5px rgba(15, 23, 42, 0.2);
+}
+
+/* Realistic Card Back Face */
+.wallet-card-back {
+  padding: 0;
+  transform: rotateY(180deg) translateZ(0.1px);
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--wallet-brand) 36%, transparent), transparent 72%),
+    linear-gradient(135deg, #212634 0%, #10131b 100%);
+}
+
+.wallet-back-stripe {
+  display: block;
+  width: 100%;
+  height: 38px;
+  margin-top: 20px;
+  background: linear-gradient(180deg, rgba(8, 10, 14, 0.92), rgba(20, 24, 34, 0.96));
+  border-block: 0.5px solid rgba(255, 255, 255, 0.08);
+}
+
+.wallet-back-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px 22px 18px;
+}
+
+.wallet-back-heading {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.wallet-back-heading > span {
+  flex: 1;
+}
+
+.wallet-back-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 6px 0;
+}
+
+.wallet-back-row small,
+.wallet-back-grid small {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 10.5px;
+}
+
+.wallet-back-row strong {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wallet-back-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding-top: 8px;
+}
+
+.wallet-back-grid > span {
+  display: grid;
+  gap: 2px;
+}
+
+.wallet-back-grid strong {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.wallet-card-back-reduced {
+  transform: none;
+}
+
+.wallet-face-hidden {
+  visibility: hidden;
+}
+
+/* Liquid Glass Floating Action Pill under Card */
+.wallet-card-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 24px;
+  padding: 4px;
+  border-radius: 9999px;
+  background: var(--lg-capsule-bg, var(--liquid-glass-bg));
+  border: 0.5px solid var(--glass-border);
+  box-shadow: var(--lg-capsule-shadow, none);
+  backdrop-filter: blur(22px) saturate(190%);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+}
+
+.wallet-card-controls button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.wallet-card-controls button:hover {
+  background: var(--lg-hover-bg, var(--bg-surface-alt));
+  color: var(--ink-primary);
+}
+
+.wallet-card-controls > span {
+  height: 14px;
+  width: 1px;
+  background: var(--border-soft);
+}
+
+/* Right-Side Apple Card Inspector */
+.wallet-inspector {
+  padding: 32px 34px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-left: 1px solid var(--border-soft);
+}
+
+.wallet-inspector-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wallet-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--wallet-brand) 11%, transparent);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.wallet-type > span {
+  width: 7px;
+  height: 7px;
+  background: var(--wallet-brand);
+  border-radius: 50%;
+}
+
+.wallet-inspector h2 {
+  font-size: 27px;
+  letter-spacing: -0.035em;
+  font-weight: 700;
+  margin-top: 10px;
+  line-height: 1.15;
+}
+
+.wallet-inspector-description {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+  margin-top: 4px;
+}
+
+.wallet-available {
+  margin-top: 22px;
+}
+
+.wallet-available > span {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+.wallet-available > strong {
+  display: block;
+  font-size: clamp(28px, 2.7vw, 38px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wallet-credit-meter {
+  margin-top: 18px;
+}
+
+.wallet-credit-meter > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+
+.wallet-meter-track {
+  overflow: hidden;
+  height: 8px;
+  background: var(--lg-track-bg, var(--bg-inset));
+  border-radius: 9999px;
+  margin-top: 8px;
+}
+
+.wallet-meter-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.wallet-meter-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 7px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.wallet-date-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.wallet-date-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 16px;
+  background: var(--bg-surface-alt);
+  border: 0.5px solid var(--border-soft);
+  min-width: 0;
+}
+
+.wallet-date-pill svg {
+  color: var(--accent-primary);
+  flex-shrink: 0;
+}
+
+.wallet-date-pill > div {
+  min-width: 0;
+}
+
+.wallet-date-pill small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.wallet-date-pill strong {
+  display: block;
+  margin-top: 1px;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* iOS 26 Liquid Glass Pill Tab Switcher (Replaces legacy underline tabs) */
+.wallet-workspace-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 9999px;
+  background: var(--lg-track-bg, var(--bg-inset));
+  border: 0.5px solid var(--border-soft);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.wallet-workspace-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.wallet-workspace-tabs > button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 9999px;
+  min-height: 38px;
+  padding: 7px 16px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.18s ease;
+  isolation: isolate;
+}
+
+.wallet-workspace-tabs > button:hover:not([data-active="true"]) {
+  color: var(--ink-primary);
+}
+
+.wallet-workspace-tabs > button[data-active="true"] {
+  color: var(--ink-primary);
+}
+
+.wallet-workspace-tabs > button[data-active="true"] svg {
+  color: var(--accent-primary);
+}
+
+.wallet-tab-indicator {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 9999px;
+  background: var(--lg-pill-active-bg, var(--bg-surface-solid));
+  box-shadow: var(--lg-pill-active-shadow, var(--segment-thumb-shadow));
+}
+
+.wallet-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: var(--bg-surface-alt);
+  color: var(--ink-secondary);
+}
+
+.wallet-workspace-tabs > button[data-active="true"] .wallet-tab-badge {
+  background: var(--accent-tint-15);
+  color: var(--accent-primary);
+}
+
+/* ==========================================================================
+   Modern Apple Installments Timeline & Plan Cards
+   ========================================================================== */
+.installment-projection-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.installment-projection-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.installment-projection-bar-wrap {
+  width: 100%;
+  height: 82px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 4px 6px;
+  border-radius: 14px;
+  background: var(--bg-surface-alt);
+}
+
+.installment-projection-bar {
+  width: 100%;
+  max-width: 44px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent-primary) 15%, transparent);
+  border: 1.5px solid var(--accent-primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.installment-projection-bar[data-current="true"] {
+  background: color-mix(in srgb, var(--accent-primary) 22%, transparent);
+  border: 1.75px solid var(--accent-primary);
+  box-shadow: 0 8px 20px -10px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.installment-plan-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border-radius: 22px;
+  background: var(--lg-card-bg, var(--bg-surface));
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--lg-card-shadow, none);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.2s ease;
+}
+
+.installment-plan-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent-primary) 26%, var(--glass-border));
+  box-shadow: var(--lg-card-shadow-hover, var(--lg-card-shadow));
+}
+
+@media (min-width: 1440px) {
+  .wallet-card-theater {
+    padding: 46px 50px 30px;
+  }
+}
+
+@media (min-width: 900px) {
+  .wallet-view .page-heading {
+    flex-direction: row;
+    align-items: center;
+    padding-bottom: 8px;
+  }
+  .wallet-view .page-heading-actions {
+    width: auto;
+  }
+  .wallet-view .page-heading h1 {
+    font-size: 36px;
+  }
+}
+
+@media (max-width: 1199px) {
+  .wallet-showcase {
+    grid-template-columns: 1fr;
+  }
+  .wallet-card-theater {
+    min-height: 335px;
+    padding: 32px 26px 22px;
+  }
+  .wallet-inspector {
+    border-left: 0;
+    border-top: 1px solid var(--border-soft);
+    padding: 24px 28px;
+  }
+  .wallet-available {
+    margin-top: 16px;
+  }
+}
+
+@media (max-width: 639px) {
+  .wallet-collection-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .wallet-month-control {
+    width: 100%;
+  }
+  .wallet-month-control select {
+    flex: 1;
+    max-width: none;
+    min-height: 24px;
+  }
+  .wallet-card-theater {
+    padding: 24px 16px 18px;
+    min-height: 285px;
+  }
+  .wallet-card-face {
+    padding: 18px 20px;
+    border-radius: 20px;
+  }
+  .wallet-card-name {
+    font-size: 13px;
+  }
+  .wallet-bank-mark {
+    width: 34px;
+    height: 34px;
+  }
+  .wallet-card-bottom strong {
+    font-size: 16px;
+  }
+  .wallet-card-controls {
+    margin-top: 18px;
+  }
+  .wallet-inspector {
+    padding: 22px;
+  }
+  .wallet-inspector h2 {
+    font-size: 23px;
+  }
+  .wallet-account-chip {
+    min-width: 215px;
+  }
+  .installment-projection-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wallet-card-tilt,
+  .wallet-card-rotor {
+    transform: none !important;
+  }
+}
