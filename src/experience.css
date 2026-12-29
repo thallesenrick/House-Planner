@@ -1527,3 +1527,179 @@ textarea.retro-input,
     -webkit-backdrop-filter: none;
   }
 }
+
+
+/* ==========================================================================
+   Theme-Aware Atmospheric Lounge Hero (Light & Dark + Solar / Oceano / Aurora)
+   ========================================================================== */
+.overview-hero.overview-hero-editorial.overview-hero-themed {
+  position: relative;
+  padding: 32px 38px;
+  min-height: 356px;
+  border-radius: 28px;
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 22%, rgba(15, 23, 42, 0.08));
+  background:
+    radial-gradient(ellipse 62% 95% at 88% 20%, color-mix(in srgb, var(--accent-gradient-end) 22%, transparent), transparent 70%),
+    radial-gradient(ellipse 68% 95% at 70% 90%, color-mix(in srgb, var(--accent-gradient-start) 18%, transparent), transparent 72%),
+    linear-gradient(108deg, #ffffff 0%, #f8fafd 44%, color-mix(in srgb, var(--accent-primary) 9%, #ffffff) 100%);
+  box-shadow:
+    0 20px 44px -26px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+.dark .overview-hero.overview-hero-editorial.overview-hero-themed {
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 30%, rgba(255, 255, 255, 0.14));
+  background:
+    radial-gradient(ellipse 60% 92% at 88% 18%, color-mix(in srgb, var(--accent-gradient-end) 28%, transparent), transparent 68%),
+    radial-gradient(ellipse 68% 95% at 70% 88%, color-mix(in srgb, var(--accent-gradient-start) 26%, transparent), transparent 72%),
+    linear-gradient(108deg, #0b1017 0%, #0d131d 42%, color-mix(in srgb, var(--accent-primary) 18%, #0c121b) 100%);
+  box-shadow:
+    0 26px 56px -26px rgba(0, 0, 0, 0.76),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 color-mix(in srgb, var(--accent-primary) 18%, transparent);
+}
+
+.overview-hero-themed .hero-room-fullstage {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 65%;
+  height: 100%;
+  margin: 0;
+}
+
+.hero-theme-badge {
+  color: var(--ink-primary);
+  background: color-mix(in srgb, var(--accent-primary) 14%, rgba(255, 255, 255, 0.72));
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 34%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.dark .hero-theme-badge {
+  color: #f5f7fb;
+  background: color-mix(in srgb, var(--accent-primary) 20%, rgba(16, 20, 28, 0.65));
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 42%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.hero-theme-pill {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.68));
+  border: 1px solid rgba(15, 23, 42, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 8px 20px -12px rgba(15, 23, 42, 0.15);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.hero-theme-pill:hover {
+  border-color: color-mix(in srgb, var(--accent-primary) 45%, transparent);
+}
+
+.dark .hero-theme-pill {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 24px -14px rgba(0, 0, 0, 0.55);
+}
+
+.dark .hero-theme-pill:hover {
+  border-color: color-mix(in srgb, var(--accent-primary) 55%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent-primary) 20%, rgba(255, 255, 255, 0.06)), rgba(255, 255, 255, 0.05));
+}
+
+@media (max-width: 1023px) {
+  .overview-hero.overview-hero-editorial.overview-hero-themed {
+    min-height: 0;
+    padding: 24px 22px 12px;
+  }
+  .overview-hero-themed .hero-room-fullstage {
+    position: relative;
+    width: 100%;
+    height: 300px;
+    margin-top: 8px;
+  }
+}
+
+/* Fluid Animated Aurora Glass Waves in Hero Card */
+.hero-wave-layer {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+}
+
+.hero-wave-back {
+  animation: moraWaveFloatBack 15s ease-in-out infinite;
+}
+
+.hero-wave-mid {
+  animation: moraWaveFloatMid 11s ease-in-out infinite;
+}
+
+.hero-wave-front {
+  animation: moraWaveFloatFront 8.5s ease-in-out infinite;
+}
+
+.hero-house-glow {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: moraHouseBreath 6.5s ease-in-out infinite;
+}
+
+@keyframes moraWaveFloatBack {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0) scaleY(1);
+    opacity: 0.96;
+  }
+  50% {
+    transform: translate3d(-26px, 10px, 0) scaleY(1.045);
+    opacity: 1;
+  }
+}
+
+@keyframes moraWaveFloatMid {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0) scaleY(1);
+    opacity: 0.95;
+  }
+  35% {
+    transform: translate3d(24px, -11px, 0) scaleY(1.055);
+    opacity: 1;
+  }
+  70% {
+    transform: translate3d(-18px, 8px, 0) scaleY(0.97);
+    opacity: 0.9;
+  }
+}
+
+@keyframes moraWaveFloatFront {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0) scaleY(1);
+  }
+  45% {
+    transform: translate3d(-28px, -10px, 0) scaleY(1.06);
+  }
+  80% {
+    transform: translate3d(16px, 6px, 0) scaleY(0.96);
+  }
+}
+
+@keyframes moraHouseBreath {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0);
+    opacity: 0.84;
+  }
+  50% {
+    transform: translate3d(0px, -4px, 0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-wave-back,
+  .hero-wave-mid,
+  .hero-wave-front,
+  .hero-house-glow {
+    animation: none;
+  }
+}

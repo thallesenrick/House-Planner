@@ -998,110 +998,220 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {section === 'cards' && cardsPanel}
       {section === 'history' && historyPanel}
       {section === 'dashboard' && <>
-      {/* Calm interior composition behind the home overview. */}
-      <div className="overview-hero overview-hero-editorial hero-stage grid grid-cols-1 items-center gap-5 lg:grid-cols-12">
-        <div className="overview-copy relative z-10 lg:col-span-6">
-          <div className="mb-1.5 flex flex-wrap items-center gap-2">
-            <span
-              className="overview-house-label text-xs font-semibold"
-              style={{ color: 'var(--accent-primary)' }}
+      {/* Theme-aware atmospheric lounge hero with eye-level interactive 3D interior. */}
+      {(() => {
+        const heroPreset = getGradientPreset(state.settings.accentGradient);
+        const heroDark = state.settings.themeMode === 'dark';
+        return (
+          <div className="overview-hero overview-hero-editorial overview-hero-themed hero-stage relative flex min-h-[340px] flex-col justify-between overflow-hidden lg:flex-row lg:items-center">
+            {/* Layered theme-tinted aurora glass waves & glowing house silhouette backdrop */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 1200 400"
+              preserveAspectRatio="xMaxYMid slice"
+              className="pointer-events-none absolute inset-0 h-full w-full"
             >
-              {state.settings.houseName || 'Minha Casa'}
-            </span>
-            {monthSummary.deltaPct !== null && (
-              <span
-                className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums"
-                style={{
-                  backgroundColor:
-                    monthSummary.deltaAmount <= 0
-                      ? 'rgba(36, 138, 61, 0.12)'
-                      : 'rgba(215, 0, 21, 0.11)',
-                  color:
-                    monthSummary.deltaAmount <= 0
-                      ? 'var(--accent-green)'
-                      : 'var(--accent-berry)',
-                }}
+              <defs>
+                <linearGradient id="moraHeroWaveBack" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor={heroPreset.start} stopOpacity="0" />
+                  <stop offset="52%" stopColor={heroPreset.start} stopOpacity={heroDark ? '0.26' : '0.16'} />
+                  <stop offset="100%" stopColor={heroPreset.end} stopOpacity={heroDark ? '0.46' : '0.26'} />
+                </linearGradient>
+                <linearGradient id="moraHeroWaveMid" x1="10%" y1="100%" x2="95%" y2="10%">
+                  <stop offset="0%" stopColor={heroPreset.start} stopOpacity={heroDark ? '0.08' : '0.05'} />
+                  <stop offset="48%" stopColor={heroPreset.start} stopOpacity={heroDark ? '0.32' : '0.18'} />
+                  <stop offset="100%" stopColor={heroPreset.end} stopOpacity={heroDark ? '0.52' : '0.3'} />
+                </linearGradient>
+                <linearGradient id="moraHeroWaveFront" x1="0%" y1="100%" x2="100%" y2="25%">
+                  <stop offset="0%" stopColor={heroPreset.end} stopOpacity={heroDark ? '0.12' : '0.06'} />
+                  <stop offset="55%" stopColor={heroPreset.start} stopOpacity={heroDark ? '0.34' : '0.16'} />
+                  <stop offset="100%" stopColor={heroPreset.end} stopOpacity={heroDark ? '0.48' : '0.26'} />
+                </linearGradient>
+                <linearGradient id="moraHouseGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor={heroPreset.start} stopOpacity="0.95" />
+                  <stop offset="60%" stopColor={heroPreset.end} stopOpacity="0.82" />
+                  <stop offset="100%" stopColor={heroPreset.end} stopOpacity="0.22" />
+                </linearGradient>
+                <filter id="moraSoftGlow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="4.5" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+
+              {/* Back sweeping translucent animated aurora wave */}
+              <g className="hero-wave-layer hero-wave-back">
+                <path
+                  d="M 430 430 C 610 210, 845 52, 1185 8 L 1320 8 L 1320 430 Z"
+                  fill="url(#moraHeroWaveBack)"
+                  stroke={heroDark ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.7)'}
+                  strokeWidth="1.25"
+                />
+              </g>
+
+              {/* Glowing architectural house roofline + 4-pane window behind the furniture */}
+              <g className="hero-house-glow" filter="url(#moraSoftGlow)" opacity={heroDark ? '0.9' : '0.7'}>
+                <path
+                  d="M 758 134 L 880 40 L 1002 134"
+                  fill="none"
+                  stroke="url(#moraHouseGlow)"
+                  strokeWidth="6.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <rect x="863" y="90" width="13" height="13" rx="3" fill={heroPreset.start} opacity="0.92" />
+                <rect x="880" y="90" width="13" height="13" rx="3" fill={heroPreset.end} opacity="0.92" />
+                <rect x="863" y="107" width="13" height="13" rx="3" fill={heroPreset.start} opacity="0.74" />
+                <rect x="880" y="107" width="13" height="13" rx="3" fill={heroPreset.end} opacity="0.74" />
+              </g>
+
+              {/* Mid luminous curved animated glass wave */}
+              <g className="hero-wave-layer hero-wave-mid">
+                <path
+                  d="M 390 430 C 525 238, 705 114, 845 148 C 982 182, 1088 76, 1290 34 L 1320 430 Z"
+                  fill="url(#moraHeroWaveMid)"
+                  stroke={heroDark ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.78)'}
+                  strokeWidth="1.35"
+                />
+              </g>
+
+              {/* Lower soft animated glass wave sweep */}
+              <g className="hero-wave-layer hero-wave-front">
+                <path
+                  d="M 330 430 C 490 264, 688 210, 855 246 C 1020 282, 1125 198, 1300 156 L 1320 430 Z"
+                  fill="url(#moraHeroWaveFront)"
+                  stroke={heroDark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.58)'}
+                  strokeWidth="1.05"
+                />
+              </g>
+            </svg>
+
+            {/* Left Copy & Theme Glass Controls */}
+            <div className="overview-copy relative z-20 max-w-[440px] lg:w-[42%]">
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <span className="hero-theme-badge inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold">
+                  <Home className="h-3.5 w-3.5" style={{ color: 'var(--accent-primary)' }} />
+                  <span>{state.settings.houseName || 'Minha Casa'}</span>
+                </span>
+                {monthSummary.deltaPct !== null && (
+                  <span
+                    className="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums"
+                    style={{
+                      backgroundColor:
+                        monthSummary.deltaAmount <= 0
+                          ? 'rgba(36, 138, 61, 0.14)'
+                          : 'rgba(215, 0, 21, 0.14)',
+                      color:
+                        monthSummary.deltaAmount <= 0
+                          ? 'var(--accent-green)'
+                          : 'var(--accent-berry)',
+                    }}
+                  >
+                    {monthSummary.deltaAmount > 0 ? '+' : ''}
+                    {monthSummary.deltaPct}% vs. {formatMonthLabel(monthSummary.prevMonth, 'short')}
+                  </span>
+                )}
+              </div>
+
+              <h1
+                className="font-display text-[32px] font-bold leading-[1.06] tracking-[-0.036em] sm:text-[42px]"
+                style={{ color: 'var(--ink-primary)' }}
               >
-                {monthSummary.deltaAmount > 0 ? '+' : ''}
-                {monthSummary.deltaPct}% vs. {formatMonthLabel(monthSummary.prevMonth, 'short')}
-              </span>
-            )}
-          </div>
-
-          <h1 className="font-display text-2xl font-bold tracking-[-0.03em] sm:text-[32px] sm:leading-[1.12]">
-            Sua casa, em dia.
-          </h1>
-          <p className="mt-1.5 max-w-lg text-[13.5px] leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-            Um olhar para o presente. Espaço para os seus planos, contas e conquistas.
-          </p>
-
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setHouseName(state.settings.houseName);
-                setMonthlyHomeBudget(state.settings.monthlyHomeBudget);
-                setEmergencyReserve(state.settings.emergencyReserve); setReserveGoal(state.settings.reserveGoal ?? 0);
-                setBudgetModalOpen(true);
-              }}
-              className="liquid-glass-capsule inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-medium transition-transform active:scale-[0.97]"
-              style={{ color: 'var(--ink-primary)' }}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" style={{ color: 'var(--ink-secondary)' }} />
-              Orçamento
-            </button>
-
-            {/* Apple Liquid Glass Month Stepper */}
-            <div
-              className="liquid-glass-capsule inline-flex items-center gap-0.5 rounded-full px-1 py-0.5"
-              aria-label="Selecionar competência da dashboard"
-            >
-              <button
-                type="button"
-                disabled={!canPrevMonth}
-                onClick={() => canPrevMonth && setSelectedMonth(availableMonths[monthIdx + 1])}
-                aria-label="Mês anterior"
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-white/10"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-              </button>
-              <label className="inline-flex items-center gap-1.5 px-1.5 text-[12px] font-semibold">
-                <Calendar className="h-3.5 w-3.5" style={{ color: 'var(--accent-primary)' }} />
-                <select
-                  aria-label="Competência da dashboard"
-                  value={activeMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="cursor-pointer bg-transparent pr-1 outline-none"
+                Sua casa,{' '}
+                <span
+                  className="bg-clip-text text-transparent"
+                  style={{ backgroundImage: 'var(--accent-gradient)' }}
                 >
-                  {availableMonths.map((m) => (
-                    <option key={m} value={m} style={{ color: '#1d1d1f' }}>
-                      {formatMonthLabel(m, 'long')}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                type="button"
-                disabled={!canNextMonth}
-                onClick={() => canNextMonth && setSelectedMonth(availableMonths[monthIdx - 1])}
-                aria-label="Próximo mês"
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-white/10"
+                  em dia.
+                </span>
+              </h1>
+              <p
+                className="mt-2.5 max-w-[360px] text-[14px] leading-relaxed"
+                style={{ color: 'var(--ink-secondary)' }}
               >
-                <ChevronRight className="h-3.5 w-3.5" />
-              </button>
+                Um olhar para o presente. Espaço para os seus planos, contas e conquistas.
+              </p>
+
+              <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHouseName(state.settings.houseName);
+                    setMonthlyHomeBudget(state.settings.monthlyHomeBudget);
+                    setEmergencyReserve(state.settings.emergencyReserve);
+                    setReserveGoal(state.settings.reserveGoal ?? 0);
+                    setBudgetModalOpen(true);
+                  }}
+                  className="hero-theme-pill inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-[13px] font-semibold transition-all hover:-translate-y-0.5 active:scale-[0.97]"
+                  style={{ color: 'var(--ink-primary)' }}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" style={{ color: 'var(--ink-secondary)' }} />
+                  Orçamento
+                </button>
+
+                {/* Theme Glass Month Stepper */}
+                <div
+                  className="hero-theme-pill inline-flex items-center gap-0.5 rounded-full px-1.5 py-1"
+                  style={{ color: 'var(--ink-primary)' }}
+                  aria-label="Selecionar competência da dashboard"
+                >
+                  <button
+                    type="button"
+                    disabled={!canPrevMonth}
+                    onClick={() => canPrevMonth && setSelectedMonth(availableMonths[monthIdx + 1])}
+                    aria-label="Mês anterior"
+                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-white/10"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </button>
+                  <label className="inline-flex items-center gap-1.5 px-1.5 text-[12.5px] font-semibold">
+                    <Calendar className="h-3.5 w-3.5" style={{ color: 'var(--accent-primary)' }} />
+                    <select
+                      aria-label="Competência da dashboard"
+                      value={activeMonth}
+                      onChange={(e) => setSelectedMonth(e.target.value)}
+                      className="cursor-pointer bg-transparent pr-1 outline-none"
+                      style={{ color: 'var(--ink-primary)' }}
+                    >
+                      {availableMonths.map((m) => (
+                        <option key={m} value={m} style={{ color: '#111827' }}>
+                          {formatMonthLabel(m, 'long')}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    disabled={!canNextMonth}
+                    onClick={() => canNextMonth && setSelectedMonth(availableMonths[monthIdx - 1])}
+                    aria-label="Próximo mês"
+                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-white/10"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Full-Height Interactive 3D Living Room (Eye-Level, Large, Theme-Synced) */}
+            <div
+              className="home-room-stage hero-room-fullstage relative z-10"
+              role="img"
+              aria-label="Sala moderna em 3D sincronizada com as cores do tema e objetos interativos no hover"
+            >
+              <HeroRoom3D
+                accentColor={accentColor}
+                gradientStart={heroPreset.start}
+                gradientEnd={heroPreset.end}
+                darkMode={heroDark}
+                className="h-full w-full"
+              />
             </div>
           </div>
-        </div>
-
-        <div className="home-room-stage lg:col-span-6" role="img" aria-label="Sala aconchegante em 3D nos tons de destaque com um gatinho que pula na poltrona e dorme">
-          <HeroRoom3D
-            accentColor={accentColor}
-            gradientStart={getGradientPreset(state.settings.accentGradient).start}
-            gradientEnd={getGradientPreset(state.settings.accentGradient).end}
-            className="h-full w-full"
-          />
-        </div>
-      </div>
+        );
+      })()}
 
       <div className="wallet-workspace-tabs dashboard-switcher" role="tablist" aria-label="Seções da visão geral">
         {(
